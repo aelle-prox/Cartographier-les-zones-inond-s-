@@ -31,11 +31,47 @@ Total 446. Aucune tuile en double, aucun chevauchement entre les listes, tous le
 Les listes officielles citent les fichiers S1Hand : nous gardons l'identifiant (ex. Ghana_313799) et lisons S2Hand et LabelHand.
 Événements (pays) : train, valid et test contiennent les mêmes 10 pays ; la Bolivie est absente des trois autres listes.
 
+## Comptages (contrôle par script sur les masques LabelHand)
+| Liste | Tuiles | Sans aucun pixel d'eau | Avec pixels sans donnée (-1) |
+|---|---|---|---|
+| train | 252 | 33 | 205 |
+| valid | 89 | 12 | 70 |
+| test | 90 | 7 | 74 |
+| bolivia | 15 | 0 | 14 |
+
+## Échantillon de développement
+`data/dev_sample/dev_sample.txt` : 10 identifiants de tuiles (pas d'images), tirés de `train` uniquement.
+Règle : tuiles triées par part d'eau croissante, puis prises à intervalles réguliers (aucun hasard). Jamais de test ni de Bolivie.
+Chaque membre télécharge seulement ces 10 tuiles pour développer.
+
+## Empreinte de contrôle (SHA-256)
+Calculée par A le 30/11/2026 sur la copie de référence : noms de fichiers triés, puis contenu de chaque fichier .tif.
+
+| Dossier | Fichiers | SHA-256 |
+|---|---|---|
+| S2Hand | 446 | 346ffa28af264b386f73bb505984ae310cbe9bf8b2cf4d89d5671fbd31e78b05 |
+| LabelHand | 446 | f11f1befede02694e796195cbb98a1fe3df2c27b5b99d824fc1664e090adb015 |
+
+Pour recalculer (même résultat attendu chez tout le monde) :
+
+~~~
+import hashlib
+from pathlib import Path
+RACINE = Path("<dossier>/data/raw")
+for dossier in ["S2Hand", "LabelHand"]:
+    h = hashlib.sha256()
+    fichiers = sorted((RACINE / dossier).glob("*.tif"))
+    for f in fichiers:
+        h.update(f.name.encode())
+        h.update(f.read_bytes())
+    print(dossier, len(fichiers), h.hexdigest())
+~~~
+
 ## À confirmer
 - Si « eau » (valeur 1) inclut l'eau permanente (dossier JRCWaterHand séparé).
 - Conversion en hectares : images en degrés (EPSG:4326) avec 10 m annoncés au sol.
 - Rôle exact de la Bolivie et nombre d'« environ 100 tuiles » de l'énoncé (90 ou 105).
-- Décision valid = reglage 
+- Décision valid = reglage : à confirmer par B et le groupe.
 
 ## Retrouver les données (Windows ou autre machine)
 Les données brutes ne sont jamais versionnées (data/raw/ est dans .gitignore).
@@ -46,4 +82,4 @@ gsutil -m rsync -r gs://sen1floods11/v1.1/data/flood_events/HandLabeled/S2Hand <
 gsutil -m rsync -r gs://sen1floods11/v1.1/data/flood_events/HandLabeled/LabelHand <dossier>/data/raw/LabelHand
 ~~~
 
-Vérification : 446 fichiers dans chaque dossier.
+Vérification : 446 fichiers dans chaque dossier, puis comparer les empreintes ci-dessus.
