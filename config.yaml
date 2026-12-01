@@ -1,0 +1,42 @@
+# Configuration commune G2 - chemins RELATIFS a la racine du depot
+paths:
+  data_raw: data/raw
+  dev_sample: data/dev_sample
+  splits: data/splits
+  models: models
+  results: results
+  per_tile: results/per_tile
+  masks: results/masks
+  figures: results/figures
+  journal: results/journal.csv
+
+splits:
+  train: data/splits/train.txt
+  reglage: data/splits/reglage.txt
+  test: data/splits/test.txt
+
+seed: 42              # graine unique pour tout le projet
+n_threads: 1          # meme reglage de threads sur toutes les machines (mesure des temps)
+
+data:
+  nodata_value: null  # A VERIFIER dans la doc Sen1Floods11 (valeur des pixels sans donnee dans les masques)
+  pixel_size_m: 10    # A VERIFIER dans les metadonnees (10 m x 10 m = 0.01 ha)
+  band_index: {}      # A REMPLIR par A : indice des bandes (vert, NIR, SWIR...)
+
+evaluation:
+  bootstrap_n: 10000        # reechantillonnage des TUILES, pas des pixels
+  alpha: 0.05
+  gain_iou_min: 0.02        # proposition, a confirmer par le groupe (PROTOCOLE.md)
+  timing_repeats: 5         # mediane de plusieurs repetitions, chargement exclu
+
+versions:                   # nom -> couleur unique pour toutes les figures
+  v0: {name: ndwi_otsu, color: "#7f7f7f"}
+  v1: {name: mndwi,     color: "#1f77b4"}
+  v2: {name: morpho,    color: "#2ca02c"}
+  v3: {name: adaptatif, color: "#ff7f0e"}
+  v4: {name: foret,     color: "#d62728"}
+
+forest:                     # a figer par E au jour 3
+  n_estimators: 100
+  max_depth: 12
+  n_pixels_sample: 200000
