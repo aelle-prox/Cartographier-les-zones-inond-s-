@@ -1,4 +1,3 @@
-[J1_B.md](https://github.com/user-attachments/files/35643962/J1_B.md)
 # Passation — Jour 1 — B (Évaluation et statistiques)
 
 Destinataire : C 
