@@ -64,9 +64,9 @@ Statut : sections 1 à 5 rédigées par A. Les points marqués « à confirmer �
 
 ## 5. Surface en hectares
 
-- Mesure sur les 10 tuiles de data/dev_sample/ : EPSG:4326, pixel de 0,0000898 degré, aire estimée de 0,00758 à 0,00991 ha selon la latitude, avec une formule sphérique simplifiée.
+- Mesure sur les 446 tuiles (scripts/02_aires_pixel.py, résultat dans data/aires_pixel.csv) : toutes en EPSG:4326 et 512 x 512 ; aire d'un pixel calculée sur l'ellipsoïde WGS84, de 0,00762 à 0,00992 ha selon la latitude (médiane 0,00905 ha ; Bolivie 0,00959 à 0,00972 ha).
 
-- Une constante de 0,01 ha par pixel surestime donc les surfaces (jusqu'à environ 24 % vers 40 degrés de latitude).
+- Une constante de 0,01 ha par pixel surestime donc les surfaces d'environ 10 % pour la tuile médiane et jusqu'à environ 31 % pour les tuiles les plus au nord (aire de 0,00762 ha).
 
 - Décision à prendre avec B : aire fixe de 0,01 ha (à signaler comme approximation) ou aire calculée par tuile. À contrôler avec une méthode rigoureuse (par exemple pyproj).
 
