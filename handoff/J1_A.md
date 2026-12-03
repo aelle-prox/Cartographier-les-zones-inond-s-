@@ -86,3 +86,10 @@ Aucune : pas de méthode évaluée.
 
 Aucune pour l'instant.
 
+
+## 10. Mise à jour après la réponse de B
+
+- Décisions validées avec B : tuiles sans eau, comparaison de l'erreur de surface, correction de Holm, critère de conservation (voir PROTOCOLE.md, section 9).
+- Nouveaux fichiers : scripts/02_aires_pixel.py (aire d'un pixel par tuile, sortie data/aires_pixel.csv) et scripts/01_donnees.ipynb (téléchargement par lot depuis le bucket officiel, sans passer par le Drive de A).
+- Pour C : pour obtenir ses tuiles, ouvrir scripts/01_donnees.ipynb dans Colab avec LOT = "reglage" (89 tuiles). Ce notebook n'a pas encore été testé sur le vrai bucket par un autre membre que A.
+- Reste à confirmer : valid = réglage ; rôle de la Bolivie ; 90 ou 105 tuiles d'évaluation ; nom et colonnes de data/aires_pixel.csv.

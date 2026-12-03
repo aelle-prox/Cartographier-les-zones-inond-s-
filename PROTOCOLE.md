@@ -64,9 +64,9 @@ Statut : sections 1 à 5 rédigées par A. Les points marqués « à confirmer �
 
 ## 5. Surface en hectares
 
-- Mesure sur les 10 tuiles de data/dev_sample/ : EPSG:4326, pixel de 0,0000898 degré, aire estimée de 0,00758 à 0,00991 ha selon la latitude, avec une formule sphérique simplifiée.
+- Mesure sur les 446 tuiles (scripts/02_aires_pixel.py, résultat dans data/aires_pixel.csv) : toutes en EPSG:4326 et 512 x 512 ; aire d'un pixel calculée sur l'ellipsoïde WGS84, de 0,00762 à 0,00992 ha selon la latitude (médiane 0,00905 ha ; Bolivie 0,00959 à 0,00972 ha).
 
-- Une constante de 0,01 ha par pixel surestime donc les surfaces (jusqu'à environ 24 % vers 40 degrés de latitude).
+- Une constante de 0,01 ha par pixel surestime donc les surfaces d'environ 10 % pour la tuile médiane et jusqu'à environ 31 % pour les tuiles les plus au nord (aire de 0,00762 ha).
 
 - Décision à prendre avec B : aire fixe de 0,01 ha (à signaler comme approximation) ou aire calculée par tuile. À contrôler avec une méthode rigoureuse (par exemple pyproj).
 
@@ -76,3 +76,23 @@ Statut : sections 1 à 5 rédigées par A. Les points marqués « à confirmer �
 
 - Baseline (Otsu par tuile ou seuil commun), formules de comparaison, bootstrap et Wilcoxon, chronométrage, améliorations prévues et critère de conservation : à compléter par B, C et le groupe.
 
+
+## 9. Décisions validées avec B (remplacent les mentions « à confirmer » des sections 4 et 5)
+
+- Tuiles sans eau : IoU indéfini (NaN) si la vérité et la prédiction n'ont aucune eau, ignoré du résumé de l'IoU ; IoU = 0 si la vérité n'a pas d'eau mais que la prédiction en contient (fausse alerte). L'erreur de surface est calculée pour toutes les tuiles. Règle validée par A et B.
+- Comparaison des versions : en plus de l'IoU, on compare l'erreur de surface par tuile, pour que les fausses alertes sur tuiles sans eau soient visibles. B corrige align_by_tile en conséquence. Toutes les versions candidates sont comparées sur le même ensemble de tuiles.
+- Correction de Holm : toutes les versions candidates passent dans un seul appel de compare_versions.
+- Critère de conservation : gain = médiane, sur les tuiles, des différences d'IoU (version candidate moins baseline). Une version est conservée si ce gain est d'au moins 0,02 et si la p-valeur du test de Wilcoxon apparié, corrigée par Holm, est inférieure à 0,05. Ces seuils sont un choix du groupe, pas une valeur issue de la littérature.
+- Surface en hectares : l'aire d'un pixel est calculée par tuile sur l'ellipsoïde WGS84 par scripts/02_aires_pixel.py et lue dans data/aires_pixel.csv (colonnes tuile, partition, lat_centre, aire_pixel_ha ; nom et colonnes à confirmer avec B). La constante 0,01 ha n'est plus utilisée : elle surestimerait d'environ 31 % les surfaces des tuiles à 40 degrés de latitude. Les valeurs de la section 5 sont remplacées par celles de ce fichier.
+- Résumé des erreurs de surface : moyenne et médiane (médiane ajoutée par B).
+
+## 10. Limites et menaces à la validité
+
+1. Événements partagés : train, valid et test contiennent les mêmes 10 pays. Un réglage sur valid reste plus favorable qu'un réglage sur un événement jamais vu. La Bolivie (15 tuiles, un seul événement) sert de test de généralisation, mais ses statistiques sont fragiles.
+2. Nuages : les images n'ont pas de masque de nuages (README officiel). Nuages et ombres sont des causes d'échec probables, à documenter dans la typologie des échecs.
+3. Classe « eau » : valeur 1 de LabelHand. À confirmer si elle inclut l'eau permanente. En attendant, on parle de « surface en eau », pas de « surface inondée ».
+4. Qualité des annotations : LabelHand est annoté à la main ; son taux d'erreur n'est pas quantifié ici.
+5. Petit échantillon : le test compte 90 tuiles (ou 105 avec la Bolivie, à confirmer). Les intervalles de confiance restent prudents.
+6. Nombre d'essais : chaque essai sur le réglage augmente le risque de gain dû au hasard. Les versions candidates sont comparées dans un même appel, avec correction de Holm.
+7. Temps de calcul : mesuré sur une seule machine de référence (à désigner). Les temps d'autres machines ne se comparent pas.
+8. Usage d'outils d'IA : à déclarer selon les règles du cours (à confirmer avec le professeur).
