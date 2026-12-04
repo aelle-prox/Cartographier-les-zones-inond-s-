@@ -25,6 +25,17 @@ from src.methods import v0_ndwi_otsu as v0
 
 FICHIER_SEUIL = RACINE / "results" / "seuil_commun_v0.json"
 
+def charger_aires_pixel():
+    chemin = RACINE / "data" / "aires_pixel.csv"
+
+    if not chemin.exists():
+        raise FileNotFoundError(
+            f"Fichier des aires de pixels introuvable : {chemin}"
+        )
+
+    df = pd.read_csv(chemin)
+
+    return dict(zip(df["tuile"], df["aire_pixel_ha"]))
 
 def chemin_liste(split: str, cfg: dict) -> Path:
     if split == "dev_sample":
@@ -34,28 +45,51 @@ def chemin_liste(split: str, cfg: dict) -> Path:
     return RACINE / cfg["splits"][split]          # train, reglage, test
 
 
-def evaluer(segment, ids, repetitions: int) -> pd.DataFrame:
-    """Une ligne par tuile : métriques de metrics.evaluate_tile + temps médian en ms.
-    Le chargement du fichier n'est PAS compté dans le temps, seulement segment(tile)."""
+def evaluer(segment, ids, repetitions: int, aires_pixel: dict) -> pd.DataFrame:
+    """Une ligne par tuile avec son aire réelle de pixel et son temps médian."""
+
+    if repetitions < 2:
+        raise ValueError("Il faut au moins deux répétitions pour calculer une médiane fiable.")
+
     lignes = []
+
     for tid in ids:
-        tile = charger_tuile(tid)
+        if tid not in aires_pixel:
+            raise ValueError(f"Aire du pixel inconnue pour la tuile {tid}")
+
+        # Chargement avant le chronométrage : lecture disque exclue.
+        tile = charger_tuile(tid, DATA_RAW)
+
+        # Exécution à vide : échauffement, non comptabilisé.
+        _ = segment(tile)
+
+        # Répétitions chronométrées.
         temps = []
         for _ in range(repetitions):
             t0 = time.perf_counter()
             masque = segment(tile)
             temps.append((time.perf_counter() - t0) * 1000)
-        lignes.append({"tile_id": tid, **metrics.evaluate_tile(masque, tile["truth"]),
-                       "temps_ms": float(np.median(temps))})
-    return pd.DataFrame(lignes)
 
+        aire = float(aires_pixel[tid])
+
+        lignes.append({
+            "tile_id": tid,
+            **metrics.evaluate_tile(
+                masque,
+                tile["truth"],
+                pixel_area_ha=aire
+            ),
+            "temps_ms": float(np.median(temps))
+        })
+
+    return pd.DataFrame(lignes)
 
 def obtenir_seuil(args, ids) -> tuple[float, str]:
     """Seuil commun : donné à la main, réglé (split reglage), ou relu depuis le fichier figé."""
     if args.seuil is not None:
         return args.seuil, "manuel"
     if args.split == "reglage":
-        seuil, iou, grille, courbe = v0.regler_seuil_commun(ids)
+        seuil, iou, grille, courbe = v0.regler_seuil_commun(ids, racine=DATA_RAW)
         FICHIER_SEUIL.parent.mkdir(parents=True, exist_ok=True)
         FICHIER_SEUIL.write_text(json.dumps({"seuil": seuil, "iou_moy_reglage": iou}, indent=2))
         pd.DataFrame({"seuil": grille, "iou_moy": courbe}).to_csv(
@@ -68,13 +102,12 @@ def obtenir_seuil(args, ids) -> tuple[float, str]:
     return json.loads(FICHIER_SEUIL.read_text())["seuil"], "relu_fichier"
 
 
-def ecrire_journal(ligne: dict, chemin: Path) -> None:
-    """Ajoute la ligne ; remplace une ligne existante de même (version, méthode, split)."""
+def ecrire_journal(ligne, chemin):
+    """Ajoute une ligne au journal sans supprimer les résultats précédents."""
     nouveau = pd.DataFrame([ligne])
     if chemin.exists() and chemin.stat().st_size > 0:
-        j = pd.read_csv(chemin)
-        cle = (j["version"] == ligne["version"]) & (j["methode"] == ligne["methode"]) & (j["split"] == ligne["split"])
-        nouveau = pd.concat([j[~cle], nouveau], ignore_index=True)
+        historique = pd.read_csv(chemin)
+        nouveau = pd.concat([historique, nouveau], ignore_index=True)
     nouveau.to_csv(chemin, index=False)
 
 
@@ -101,8 +134,12 @@ def main() -> None:
     methodes = {"otsu_tuile": v0.segment, "seuil_commun": v0.fabriquer_segment_seuil(seuil)}
 
     (RACINE / "results" / "per_tile").mkdir(parents=True, exist_ok=True)
+
+
+    aires_pixel = charger_aires_pixel()
+
     for nom, segment in methodes.items():
-        df = evaluer(segment, ids, repetitions)
+        df = evaluer(segment, ids, repetitions, aires_pixel)
         df.to_csv(RACINE / "results" / "per_tile" / f"v0_{nom}_{args.split}.csv", index=False)
         resume = metrics.summarize_tiles(df.to_dict("records"))
         ligne = {"date": date.today().isoformat(), "version": "V0", "methode": nom, "split": args.split,

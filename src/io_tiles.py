@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 from pathlib import Path
+import os
 
 import numpy as np
 import rasterio
 
 RACINE = Path(__file__).resolve().parents[1]
-DATA_RAW = RACINE / "data" / "raw"
+DATA_RAW = Path(os.environ.get("G2_DATA_RAW", str(RACINE / "data" / "raw")))
 
 # Position (0 = première) des bandes dans le fichier S2Hand (PROTOCOLE.md, section 1)
 BANDES = {"vert": 2, "nir": 7, "swir": 11}

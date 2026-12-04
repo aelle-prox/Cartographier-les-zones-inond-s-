@@ -37,7 +37,7 @@ import numpy as np
 
 # À VÉRIFIER dans la documentation officielle de Sen1Floods11 avant de figer.
 NODATA_VALUE = -1
-PIXEL_AREA_HA = 0.01  # 10 m x 10 m = 100 m² = 0,01 ha 
+PIXEL_AREA_HA = None  # 10 m x 10 m = 100 m² = 0,01 ha
 
 
 # ---------------------------------------------------------------------------
@@ -78,17 +78,23 @@ def dice_from_counts(tp: int, fp: int, fn: int) -> float:
     return float("nan") if denom == 0 else 2 * tp / denom
 
 
-def water_area_ha(n_water_pixels: int, pixel_area_ha: float = PIXEL_AREA_HA) -> float:
-    """Surface en hectares = nombre de pixels d'eau × surface d'un pixel."""
+def water_area_ha(n_water_pixels: int, pixel_area_ha: float = None) -> float:
+    """Surface en hectares = nombre de pixels d'eau × aire réelle d'un pixel."""
+    if pixel_area_ha is None:
+        raise ValueError("Il faut fournir l'aire réelle du pixel pour cette tuile.")
+    if not np.isfinite(pixel_area_ha) or pixel_area_ha <= 0:
+        raise ValueError("L'aire du pixel doit être un nombre fini strictement positif.")
     return n_water_pixels * pixel_area_ha
 
 
-# ---------------------------------------------------------------------------
-# Évaluation d'UNE tuile
-# ---------------------------------------------------------------------------
 def evaluate_tile(pred, truth, nodata: int = NODATA_VALUE,
-                  pixel_area_ha: float = PIXEL_AREA_HA) -> dict:
+                  pixel_area_ha: float = None) -> dict:
+
     """Toutes les métriques d'une tuile dans un dictionnaire (une ligne de per_tile/*.csv)."""
+    if pixel_area_ha is None:
+        raise ValueError("Il faut fournir l'aire réelle du pixel pour cette tuile.")
+    if not np.isfinite(pixel_area_ha) or pixel_area_ha <= 0:
+        raise ValueError("L'aire du pixel doit être un nombre fini strictement positif.")
     c = confusion_counts(pred, truth, nodata)
     tp, fp, fn, tn = c["tp"], c["fp"], c["fn"], c["tn"]
 
@@ -184,7 +190,7 @@ def run_self_test() -> None:
                      [0, 0, 0, 1],
                      [1, 0, 0, 0]])
 
-    r = evaluate_tile(pred, truth)
+    r = evaluate_tile(pred, truth, pixel_area_ha=0.01)
     assert (r["tp"], r["fn"], r["fp"], r["tn"]) == (3, 1, 2, 8), r
     assert r["n_valid"] == 14
     assert math.isclose(r["iou"], 0.5)
@@ -196,12 +202,12 @@ def run_self_test() -> None:
 
     # Tuile sans eau, bien prédite : IoU indéfini (NaN), surface = 0
     vide = np.zeros((4, 4), dtype=int)
-    r0 = evaluate_tile(vide, vide)
+    r0 = evaluate_tile(vide, vide, pixel_area_ha=0.01)
     assert math.isnan(r0["iou"]) and math.isnan(r0["err_rel_pct"])
     assert r0["bias_ha"] == 0
 
     # Tuile sans eau mais fausse alerte : IoU = 0 (défini), erreur relative indéfinie
-    r1 = evaluate_tile(np.ones((4, 4), dtype=int), vide)
+    r1 = evaluate_tile(np.ones((4, 4), dtype=int), vide, pixel_area_ha=0.01)
     assert r1["iou"] == 0 and math.isnan(r1["err_rel_pct"])
 
     # Résumé : la tuile sans eau (IoU NaN) est ignorée dans la moyenne d'IoU
