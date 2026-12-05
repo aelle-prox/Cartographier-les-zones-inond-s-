@@ -92,8 +92,12 @@ Les résultats obtenus sur le lot de réglage sont présentés dans le tableau s
 | IoU médian | 0,084 | **0,589** |
 | Dice moyen | 0,356 | **0,601** |
 | Erreur absolue de superficie moyenne (ha) | 525,61 | **83,77** |
-| Biais de superficie (ha) | +509,48 | **+62,46** |
+| Biais de superficie moyen (ha) | +509,48 | **+62,46** |
+| Erreur absolue de superficie médiane (ha) | 449,36 | **12,91** |
+| Biais de superficie médian (ha) | +425,57 | **+1,12** |
 | Temps médian par tuile (ms) | 6,825 | **2,118** |
+
+*Le protocole retient la **médiane** comme valeur de référence pour l'erreur de surface (robuste aux petites inondations) ; les moyennes sont données à titre indicatif. Les temps de ce tableau ont été mesurés sur la machine de C : ils seront remesurés pour toutes les versions dans une session unique sur la machine de référence (Colab) et ne doivent pas être comparés à ceux des autres versions avant cela.*
 
 *Source : résultats enregistrés dans les fichiers CSV par tuile et dans le journal d'expériences du projet.*
 
