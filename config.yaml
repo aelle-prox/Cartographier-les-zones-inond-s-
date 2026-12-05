@@ -9,20 +9,23 @@ paths:
   masks: results/masks
   figures: results/figures
   journal: results/journal.csv
+  areas: data/aires_pixel.csv
 
 splits:
   train: data/splits/train.txt
   reglage: data/splits/reglage.txt
   test: data/splits/test.txt
+  bolivie: data/splits/officiel/bolivia.txt
 
 seed: 42              # graine unique pour tout le projet
 n_threads: 1          # meme reglage de threads sur toutes les machines (mesure des temps)
 
 data:
   nodata_value: -1  # A VERIFIER dans la doc Sen1Floods11 (valeur des pixels sans donnee dans les masques)
-  band_index: {}      # A REMPLIR par A : indice des bandes (vert, NIR, SWIR...)
+  band_index: {vert: 2, nir: 7, swir: 11}
 
 evaluation:
+  freeze_tag: gel-v1
   bootstrap_n: 10000        # reechantillonnage des TUILES, pas des pixels
   alpha: 0.05
   gain_iou_min: 0.02        # proposition, a confirmer par le groupe (PROTOCOLE.md)

@@ -124,4 +124,10 @@ Calculées sur les pixels valides uniquement, avec TP, FP, FN, TN :
 5. Petit échantillon : le test compte 90 tuiles (ou 105 avec la Bolivie, à confirmer). Les intervalles de confiance restent prudents.
 6. Nombre d'essais : chaque essai sur le réglage augmente le risque de gain dû au hasard. Les versions candidates sont comparées dans un même appel, avec correction de Holm.
 7. Temps de calcul : mesuré sur une seule machine de référence (à désigner). Les temps d'autres machines ne se comparent pas.
-8. Usage d'outils d'IA : à déclarer selon les règles du cours (à confirmer avec le professeur).
+
+
+## Baseline (décision du groupe)
+
+La baseline officielle est V0 à seuil NDWI commun : la valeur est dans `results/seuil_commun_v0.json`, fixée sur les tuiles de réglage. Le V0 Otsu par tuile n'est qu'une référence descriptive. Les comparaisons se font contre la baseline commune, avec la règle du §9 (gain médian d'IoU ≥ 0,02 et p de Wilcoxon corrigée Holm < 0,05).
+
+Limite : le seuil est réglé et évalué sur les mêmes tuiles de réglage. Le test final, évalué une seule fois après le gel, donne la mesure sans biais.
