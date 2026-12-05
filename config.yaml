@@ -19,8 +19,7 @@ seed: 42              # graine unique pour tout le projet
 n_threads: 1          # meme reglage de threads sur toutes les machines (mesure des temps)
 
 data:
-  nodata_value: null  # A VERIFIER dans la doc Sen1Floods11 (valeur des pixels sans donnee dans les masques)
-  pixel_size_m: 10    # A VERIFIER dans les metadonnees (10 m x 10 m = 0.01 ha)
+  nodata_value: -1  # A VERIFIER dans la doc Sen1Floods11 (valeur des pixels sans donnee dans les masques)
   band_index: {}      # A REMPLIR par A : indice des bandes (vert, NIR, SWIR...)
 
 evaluation:
@@ -28,6 +27,7 @@ evaluation:
   alpha: 0.05
   gain_iou_min: 0.02        # proposition, a confirmer par le groupe (PROTOCOLE.md)
   timing_repeats: 5         # mediane de plusieurs repetitions, chargement exclu
+  reference_machine: "DESKTOP-AE7F9NB"  # machine de reference pour les mesures de temps (PROTOCOLE.md)
 
 versions:                   # nom -> couleur unique pour toutes les figures
   v0: {name: ndwi_otsu, color: "#7f7f7f"}
