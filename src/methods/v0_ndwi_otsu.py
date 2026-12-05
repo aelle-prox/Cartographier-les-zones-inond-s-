@@ -10,25 +10,36 @@ from src.metrics import NODATA_VALUE
 GRILLE_PAR_DEFAUT = np.linspace(-0.5, 0.5, 101)  # seuils testés, pas de 0,01
 
 
-def calculer_ndwi(tile: dict) -> np.ndarray:
+def _bandes(tile):
+    """Accepte le dictionnaire d'une tuile ou directement le tableau (13, H, W)."""
+    return tile["bands"] if isinstance(tile, dict) else tile
+
+
+def calculer_ndwi(tile) -> np.ndarray:
     """NDWI = (Vert - NIR) / (Vert + NIR). NaN là où le dénominateur est nul."""
-    vert = tile["bands"][BANDES["vert"]]
-    nir = tile["bands"][BANDES["nir"]]
+    bands = _bandes(tile)
+    vert = bands[BANDES["vert"]]
+    nir = bands[BANDES["nir"]]
     somme = vert + nir
     ndwi = np.full(vert.shape, np.nan, dtype=np.float32)
     np.divide(vert - nir, somme, out=ndwi, where=somme > 0)
     return ndwi
 
 
-def segment(tile: dict) -> np.ndarray:
-    """Variante 1 : seuil d'Otsu calculé sur chaque tuile. Interface commune : tuile -> masque 0/1."""
+def segment(tile, seuil="tuile") -> np.ndarray:
+    """seuil="tuile" : Otsu par tuile ; sinon seuil fixe (variante seuil commun)."""
     ndwi = calculer_ndwi(tile)
     valides = np.isfinite(ndwi)
     masque = np.zeros(ndwi.shape, dtype=np.uint8)
-    if valides.sum() == 0 or np.ptp(ndwi[valides]) == 0:
+    if valides.sum() == 0:
         return masque
-    seuil = threshold_otsu(ndwi[valides])
-    masque[valides & (ndwi > seuil)] = 1
+    if seuil == "tuile":
+        if np.ptp(ndwi[valides]) == 0:
+            return masque
+        s = threshold_otsu(ndwi[valides])
+    else:
+        s = float(seuil)
+    masque[valides & (ndwi > s)] = 1
     return masque
 
 
