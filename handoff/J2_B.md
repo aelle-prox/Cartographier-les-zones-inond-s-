@@ -1,46 +1,30 @@
-# Passation — Jour 2 — B (Évaluation et statistiques)
+# Passation — Jour 2 — B
+Destinataires : D et E
 
-Destinataire : D, E  
+## 1. Travail effectué
+- Script statistique `src/stats.py` : bootstrap par tuile, Wilcoxon apparié et correction de Holm.
+- Alignement des résultats par identifiant de tuile ; les valeurs IoU indéfinies sont exclues des comparaisons appariées.
+- Journal `results/journal.csv` migré vers le schéma à 20 colonnes et écriture append-only.
 
-## 1. Ce qui est fait (3-5 lignes)
+## 2. Relancer et vérifier
+- Depuis la racine : `python scripts/00_check_env.py`
+- Test statistique : `python -u src/stats.py`
+- Auto-test attendu : `stats.py : auto-test OK`.
 
-- `src/stats.py` écrit et testé : `bootstrap_ci` (sur les tuiles), `wilcoxon_paired`, `holm_correction`, `align_by_tile` et `compare_versions` (applique le critère de conservation).
-- `scripts/00_check_env.py` lance maintenant les auto-tests de `metrics.py` et de `stats.py`.
-- Pas encore fait : `results/journal.csv`, test sur les vrais scores par tuile de la baseline de C.
+## 3. Résultats sur reglage
+- Comparaison seuil commun / Otsu : 83 tuiles appariées, 6 exclues.
+- Gain médian d’IoU : +0,1087 ; IC bootstrap à 95 % : [0,0350 ; 0,2160].
+- Wilcoxon : p = 3,07 × 10⁻⁹ ; p ajustée Holm identique ; critère de conservation satisfait.
+- Erreur absolue de surface : réduction médiane de 392,45 ha ; IC à 95 % : [290,13 ; 482,30] ha.
+- Réduction moyenne : 441,84 ha ; Wilcoxon : p = 2,44 × 10⁻¹³.
 
-## 2. Comment le relancer (commandes exactes, depuis la racine du dépôt)
+## 4. Décision et limites
+- Sur `reglage`, le seuil commun est meilleur que l’Otsu par tuile selon les comparaisons effectuées.
+- Attention : le seuil commun a été réglé et évalué sur le même lot ; ces résultats ne prouvent pas sa généralisation.
+- Le bootstrap rééchantillonne les tuiles, et non les pixels ; les comparaisons sont appariées.
+- Les résultats détaillés sont dans les CSV `results/per_tile/` et le journal `results/journal.csv`.
+- Durée et machine de référence : non renseignées dans cette note.
 
-    python scripts/00_check_env.py
-    python src/stats.py
-
-Utilisation : `compare_versions(baseline, {"v1": scores_v1, "v2": scores_v2})`, où chaque score est un dictionnaire `{tile_id: iou}`.
-Durée approximative : 1 min    
-
-## 3. Résultats obtenus (chiffres du journal.csv)
-
-Aucun chiffre : `stats.py` est un outil, il ne produit pas de score.
-## 4. Décisions prises et pourquoi
-
-- Hypothèse testée : les outils statistiques sont corrects. Verdict : confirmée par l'auto-test (Holm : 0,03 / 0,06 / 0,06 ; Wilcoxon sur 5 tuiles : p = 0,125, calculés à la main). Gardée.
-- Critère de conservation provisoire (proposition du document, à valider dans `PROTOCOLE.md` avant le jour 3) : gain d'IoU médian ≥ 0,02 et p-valeur de Wilcoxon corrigée par Holm < 0,05.
-
-## 5. Pièges et problèmes connus
-
-- Les scores doivent être des dictionnaires `{tile_id: iou}` : l'appariement se fait par identifiant de tuile, jamais par position. Les tuiles à IoU indéfini (NaN) sont écartées.
-- Passer toutes les candidates en un seul appel à `compare_versions` : la correction de Holm ne se fait que sur les candidates passées ensemble.
-- La graine (42) est une constante dans `stats.py`, pas encore lue depuis `config.yaml`. Avec très peu de tuiles, Wilcoxon ne peut pas conclure (5 tuiles : p ≥ 0,0625).
-
-## 6. Causes d'échec observées (pour la typologie)
-
-Aucune : pas encore de méthode évaluée.
-
-## 7. À faire ensuite (par le destinataire)
-
-- Lancer `python scripts/00_check_env.py`, lire `J2_C.md` et `J1_B.md`.
-- Lancer `compare_versions` pour chaque candidate contre la baseline, sur le lot de réglage uniquement (jamais sur le test), et noter les causes d'échec rencontrées.
-- Écrire `handoff/J3_D.md` et `handoff/J3_E.md`.
-
-## 8. Ce que je ne sais pas / à vérifier
-
-`stats.py` n'a pas été testé sur les vrais fichiers par tuile : le format exact de `results/per_tile/` (colonnes `tile_id`, `iou`) est à confirmer avec C. Le seuil de 0,02 reste à valider par le groupe.
-
+## 5. À faire ensuite
+- Appliquer le script statistique aux versions candidates de D et E sur `reglage`.
+- Vérifier les résultats et les décisions avant le gel des méthodes.
