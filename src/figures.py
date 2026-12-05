@@ -139,7 +139,7 @@ def main(argv=None) -> int:
         t = [col(data[v], communes, "time_ms") for v in versions]
         ax.bar(range(len(versions)), [np.nanmedian(x) for x in t], color=[cols[v] for v in versions])
         ax.set_xticks(range(len(versions))); ax.set_xticklabels(versions, rotation=20, ha="right")
-        ax.set_ylabel("temps médian (ms/tuile)"); ax.set_title("Temps de calcul (machine d'exécution)")
+        ax.set_yscale("log"); ax.set_ylabel("temps médian (ms/tuile, échelle log)"); ax.set_title("Temps de calcul (machine d'exécution)")
         fig.tight_layout(); fig.savefig(out / f"fig4_temps_{a.split}.png", dpi=200); plt.close(fig)
 
     # 5. Courbe IoU moyen vs seuil (réglage du seuil commun)
