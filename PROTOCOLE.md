@@ -94,7 +94,7 @@ Calculées sur les pixels valides uniquement, avec TP, FP, FN, TN :
 - **Bootstrap** : rééchantillonnage des **tuiles** (jamais des pixels), avec remise, 10 000 tirages (`evaluation.bootstrap_n`), intervalle à 95 %, graine lue dans `config.yaml` (`seed`).
 - **Gain** d'une version = **médiane des différences par tuile** (IoU de la version moins IoU de la baseline), sur les tuiles où l'IoU est défini des deux côtés. Ce n'est pas la différence des médianes.
 - **Wilcoxon** apparié, bilatéral, version améliorée contre baseline, mêmes tuiles. Avec peu de tuiles les résultats sont à interpréter avec prudence (le test ne peut pas conclure avec très peu de tuiles).
-- **Holm** : une seule famille par phase, soit toutes les versions candidates contre la baseline, comparées **ensemble en un seul appel** : `python src/compare.py --split reglage --baseline v0 --candidates v1 v2 v3 v4`. Les lancements partiels du jour 3 (chacun de son côté) sont **exploratoires** ; la décision officielle se prend au jour 4 avec toutes les candidates dans le même appel, puis une seconde fois (famille distincte) sur le test au jour 5.
+- **Holm** : une seule famille par phase, soit toutes les versions candidates contre la baseline, comparées **ensemble en un seul appel** : `python src/compare.py --split reglage --baseline v0_commun --candidates v1 v2 v3 v4`. Les lancements partiels du jour 3 (chacun de son côté) sont **exploratoires** ; la décision officielle se prend au jour 4 avec toutes les candidates dans le même appel, puis une seconde fois (famille distincte) sur le test au jour 5.
 - **Mêmes tuiles pour tout le monde** : baseline et candidates doivent avoir exactement les mêmes tuiles (sinon erreur : exécution partielle) ; une tuile est écartée de la comparaison d'IoU si son IoU est indéfini dans au moins une série, et le nombre de tuiles écartées est affiché.
 - **Critère de conservation** *(proposé)* : une modification est gardée si le **gain d'IoU médian ≥ 0,02** (`evaluation.gain_iou_min`) et si la p-valeur de Wilcoxon corrigée par Holm est **< 0,05**. Ce seuil est fixé avant de voir les résultats.
 - **Garde-fou sur l'erreur de surface** : `compare_surface_errors` compare l'erreur absolue (ha) sur **toutes** les tuiles, y compris sans eau, car une fausse alerte sur une tuile sans eau est invisible dans la comparaison d'IoU. Son verdict (améliorée / dégradée / sans différence nette) est affiché à côté du critère ; il ne décide pas de la conservation. **[À CONFIRMER : le groupe veut-il en faire un veto ?]**
@@ -131,3 +131,15 @@ Calculées sur les pixels valides uniquement, avec TP, FP, FN, TN :
 La baseline officielle est V0 à seuil NDWI commun : la valeur est dans `results/seuil_commun_v0.json`, fixée sur les tuiles de réglage. Le V0 Otsu par tuile n'est qu'une référence descriptive. Les comparaisons se font contre la baseline commune, avec la règle du §9 (gain médian d'IoU ≥ 0,02 et p de Wilcoxon corrigée Holm < 0,05).
 
 Limite : le seuil est réglé et évalué sur les mêmes tuiles de réglage. Le test final, évalué une seule fois après le gel, donne la mesure sans biais.
+
+## Noms de versions et lignes du journal (ajouté au jour 5)
+
+| Nom actuel | Méthode | Anciens noms |
+| --- | --- | --- |
+| `v0_commun` | NDWI, seuil commun −0,11 (baseline officielle) | `V0` (variante seuil commun, J2), `v0_seuil_commun` |
+| `v0_tuile` | NDWI, Otsu par tuile (référence descriptive) | `V0` (variante Otsu, J2), `v0`, `v0_otsu_tuile` |
+
+- Le journal est append-only. Ses quatre premières lignes (version `V0`, auteur C) datent d'avant `evaluate.py` : leurs colonnes d'erreur de surface sont des **moyennes**, alors que les lignes produites par `evaluate.py` contiennent des **médianes**. Seules ces dernières servent aux comparaisons.
+- La ligne `v0` du journal correspond à `v0_tuile` ; elle est conservée sous son nom d'origine.
+- La ligne `v0_commun` du journal (commit `bb364a7-dirty`) a été produite avec du code non commité : elle sera remplacée par une ligne propre lors de la session de mesure du jour 5.
+- Les CSV par tuile de l'ancien format sont dans `results/archive_j2/`.

@@ -1,7 +1,7 @@
 """Figures du projet G2 (à la place de B) : lit results/per_tile/<version>_<split>.csv.
 
 Usage :
-  python src/figures.py --split reglage --baseline v0_seuil_commun
+  python src/figures.py --split reglage --baseline v0_commun
   python src/figures.py --split test --baseline v0_commun --out report/figures_finales
 Options : --versions a b c (sinon toutes les versions trouvées pour ce split), --config config.yaml, --out dossier.
 Sorties (PNG, 200 dpi) : fig1_iou_boxplot, fig2_gain_pairé, fig3_surface, fig4_temps, fig5_courbe_seuil (si le fichier existe),
