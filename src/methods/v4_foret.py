@@ -1,7 +1,7 @@
 """v4 - Forêt aléatoire pixel par pixel (membre E).
 
 Interface commune : segment(tile) -> masque binaire (H, W), 1 = eau.
-Entraînement : python src/methods/v4_foret.py --train
+Entraînement : python -m src.methods.v4_foret --train   (depuis la racine du dépôt)
 Les poids vont dans models/ (hors Git si lourds).
 
 Conforme à PROTOCOLE.md (§1, §2, §3, §9) :
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import random
+import sys
 from pathlib import Path
 
 import joblib
@@ -22,6 +23,8 @@ import numpy as np
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:      # permet aussi `python src/methods/v4_foret.py --train`
+    sys.path.insert(0, str(ROOT))
 CFG = yaml.safe_load((ROOT / "config.yaml").read_text())
 
 # Hyperparamètres : section « forest » de config.yaml (figés par E au jour 3)
