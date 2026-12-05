@@ -72,12 +72,41 @@ Statut : sections 1 à 5 rédigées par A. Les points marqués « à confirmer �
 
 
 
-## 6. Autres sections (hors périmètre de A)
+## 6. Métriques par tuile
+ 
+Calculées sur les pixels valides uniquement, avec TP, FP, FN, TN :
+ 
+- **IoU** = TP / (TP + FP + FN) ; **Dice** = 2·TP / (2·TP + FP + FN).
+- **Surface** prédite et réelle (ha) = nombre de pixels d'eau × aire du pixel de la tuile.
+- **Biais signé** = surface prédite − surface réelle (positif = surestimation) ; **erreur absolue** (ha) = |biais| ; **erreur relative** (%) = erreur absolue / surface réelle.
+- **Tuiles sans eau** :
+  - aucune eau dans la vérité ni dans la prédiction : IoU et Dice sont **indéfinis (NaN)**, exclus des résumés d'IoU et de Dice ;
+  - fausse alerte (eau prédite sans eau réelle) : IoU = 0, défini ;
+  - l'erreur relative est indéfinie sans eau réelle ; l'erreur absolue reste définie et **toutes** les tuiles comptent dans l'erreur de surface absolue.
+## 7. Résumé des scores sur un lot de tuiles
+ 
+- IoU et Dice : moyenne, **médiane** et dispersion (écart interquartile) calculées tuile par tuile. L'**IoU global** (tous pixels cumulés) est rapporté à part.
+- Erreur de surface (absolue en ha, relative en %) et biais : **moyenne et médiane** ; la médiane est la valeur de référence (robuste aux petites inondations). L'erreur relative n'est calculée que sur les tuiles avec eau.
+- **Colonnes du journal** (`results/journal.csv`, colonnes fixées par le document) : `iou_moy`, `iou_mediane`, `iou_iqr`, `iou_globale`, `dice_moy`, `dice_mediane` comme ci-dessus ; `err_surface_abs_ha`, `err_surface_rel_pct` et `biais_ha` contiennent les **médianes** par tuile. Les moyennes, les effectifs et le nombre de fausses alertes sont ajoutés automatiquement à la fin de `commentaire`. Le journal n'est jamais réécrit : on ajoute une ligne.
+- Toujours rapporter : nombre de tuiles, nombre de tuiles à IoU défini, nombre de tuiles sans eau et nombre de **fausses alertes sur tuiles sans eau**.
+## 8. Comparaison statistique
+ 
+- **Bootstrap** : rééchantillonnage des **tuiles** (jamais des pixels), avec remise, 10 000 tirages (`evaluation.bootstrap_n`), intervalle à 95 %, graine lue dans `config.yaml` (`seed`).
+- **Gain** d'une version = **médiane des différences par tuile** (IoU de la version moins IoU de la baseline), sur les tuiles où l'IoU est défini des deux côtés. Ce n'est pas la différence des médianes.
+- **Wilcoxon** apparié, bilatéral, version améliorée contre baseline, mêmes tuiles. Avec peu de tuiles les résultats sont à interpréter avec prudence (le test ne peut pas conclure avec très peu de tuiles).
+- **Holm** : une seule famille par phase, soit toutes les versions candidates contre la baseline, comparées **ensemble en un seul appel** : `python src/compare.py --split reglage --baseline v0 --candidates v1 v2 v3 v4`. Les lancements partiels du jour 3 (chacun de son côté) sont **exploratoires** ; la décision officielle se prend au jour 4 avec toutes les candidates dans le même appel, puis une seconde fois (famille distincte) sur le test au jour 5.
+- **Mêmes tuiles pour tout le monde** : baseline et candidates doivent avoir exactement les mêmes tuiles (sinon erreur : exécution partielle) ; une tuile est écartée de la comparaison d'IoU si son IoU est indéfini dans au moins une série, et le nombre de tuiles écartées est affiché.
+- **Critère de conservation** *(proposé)* : une modification est gardée si le **gain d'IoU médian ≥ 0,02** (`evaluation.gain_iou_min`) et si la p-valeur de Wilcoxon corrigée par Holm est **< 0,05**. Ce seuil est fixé avant de voir les résultats.
+- **Garde-fou sur l'erreur de surface** : `compare_surface_errors` compare l'erreur absolue (ha) sur **toutes** les tuiles, y compris sans eau, car une fausse alerte sur une tuile sans eau est invisible dans la comparaison d'IoU. Son verdict (améliorée / dégradée / sans différence nette) est affiché à côté du critère ; il ne décide pas de la conservation. **[À CONFIRMER : le groupe veut-il en faire un veto ?]**
+## 9. Chronométrage
+ 
+- Mesuré : calcul des indices ou caractéristiques, segmentation, post-traitement, c'est-à-dire la fonction `segment(tile)` de la méthode. **Exclu : lecture disque** (les tuiles sont chargées avant chaque appel chronométré).
+- Procédure (`evaluate.py`) : une passe **à vide** (c'est la passe d'évaluation), puis N répétitions chronométrées (N = 5 *(proposé)*, `evaluation.timing_repeats` dans `config.yaml`). Le temps d'une tuile est la **médiane** de ses N répétitions ; `temps_median_ms` du journal est la **médiane de ces temps sur toutes les tuiles du split**, en ms par tuile. Les temps par tuile sont dans la colonne `time_ms` de `results/per_tile/`.
+- Mêmes réglages de threads pour toutes les versions : `n_threads` dans `config.yaml` (1 par défaut), appliqué avant le chargement de numpy.
+- Toutes les versions mesurées **en une seule session** (jour 5) sur la **machine de référence**, désignée dans `config.yaml` (`evaluation.reference_machine`) : `DESKTOP-AE7F9NB` . Caractéristiques relevées par `00_check_env.py` : OS Windows 11, CPU Intel64 Family 6 Model 78 Stepping 3 (4 cœurs logiques), RAM 8,4 Go, threads : 1 (`n_threads`), Python 3.12.4. `evaluate.py` avertit quand la machine courante n'est pas la machine de référence.
 
-- Baseline (Otsu par tuile ou seuil commun), formules de comparaison, bootstrap et Wilcoxon, chronométrage, améliorations prévues et critère de conservation : à compléter par B, C et le groupe.
 
-
-## 9. Décisions validées avec B (remplacent les mentions « à confirmer » des sections 4 et 5)
+## 10. Décisions validées avec B (remplacent les mentions « à confirmer » des sections 4 et 5)
 
 - Tuiles sans eau : IoU indéfini (NaN) si la vérité et la prédiction n'ont aucune eau, ignoré du résumé de l'IoU ; IoU = 0 si la vérité n'a pas d'eau mais que la prédiction en contient (fausse alerte). L'erreur de surface est calculée pour toutes les tuiles. Règle validée par A et B.
 - Comparaison des versions : en plus de l'IoU, on compare l'erreur de surface par tuile, pour que les fausses alertes sur tuiles sans eau soient visibles. B corrige align_by_tile en conséquence. Toutes les versions candidates sont comparées sur le même ensemble de tuiles.
