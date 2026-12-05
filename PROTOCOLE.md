@@ -103,7 +103,7 @@ Calculées sur les pixels valides uniquement, avec TP, FP, FN, TN :
 - Mesuré : calcul des indices ou caractéristiques, segmentation, post-traitement, c'est-à-dire la fonction `segment(tile)` de la méthode. **Exclu : lecture disque** (les tuiles sont chargées avant chaque appel chronométré).
 - Procédure (`evaluate.py`) : une passe **à vide** (c'est la passe d'évaluation), puis N répétitions chronométrées (N = 5 *(proposé)*, `evaluation.timing_repeats` dans `config.yaml`). Le temps d'une tuile est la **médiane** de ses N répétitions ; `temps_median_ms` du journal est la **médiane de ces temps sur toutes les tuiles du split**, en ms par tuile. Les temps par tuile sont dans la colonne `time_ms` de `results/per_tile/`.
 - Mêmes réglages de threads pour toutes les versions : `n_threads` dans `config.yaml` (1 par défaut), appliqué avant le chargement de numpy.
-- Toutes les versions mesurées **en une seule session** (jour 5) sur la **machine de référence**, désignée dans `config.yaml` (`evaluation.reference_machine`) : `DESKTOP-AE7F9NB` . Caractéristiques relevées par `00_check_env.py` : OS Windows 11, CPU Intel64 Family 6 Model 78 Stepping 3 (4 cœurs logiques), RAM 8,4 Go, threads : 1 (`n_threads`), Python 3.12.4. `evaluate.py` avertit quand la machine courante n'est pas la machine de référence.
+- Toutes les versions mesurées **en une seule session** (jour 5) sur la **machine de référence**, désignée dans `config.yaml` (`evaluation.reference_machine`) : **Colab** (Linux, `n_threads: 1`). Colab n'attribue pas toujours le même processeur : le modèle de CPU est noté dans la colonne `machine` du journal, et les temps de deux sessions ne se comparent pas, d'où la remesure de toutes les versions dans la même session. `evaluate.py` avertit quand la machine courante n'est pas la machine de référence.
 
 
 ## 10. Décisions validées avec B (remplacent les mentions « à confirmer » des sections 4 et 5)
@@ -123,7 +123,7 @@ Calculées sur les pixels valides uniquement, avec TP, FP, FN, TN :
 4. Qualité des annotations : LabelHand est annoté à la main ; son taux d'erreur n'est pas quantifié ici.
 5. Petit échantillon : le test compte 90 tuiles (ou 105 avec la Bolivie, à confirmer). Les intervalles de confiance restent prudents.
 6. Nombre d'essais : chaque essai sur le réglage augmente le risque de gain dû au hasard. Les versions candidates sont comparées dans un même appel, avec correction de Holm.
-7. Temps de calcul : mesuré sur une seule machine de référence (à désigner). Les temps d'autres machines ne se comparent pas.
+7. Temps de calcul : mesuré sur une seule machine de référence (Colab, voir section 9). Les temps d'autres machines ne se comparent pas.
 
 
 ## Baseline (décision du groupe)

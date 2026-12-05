@@ -375,10 +375,28 @@ def git_tag_exists(tag: str):
     return None if out is None else out == tag
 
 
+def machine_id() -> str:
+    """'colab' sur Google Colab (nom d'hôte instable), sinon le nom d'hôte."""
+    if "COLAB_RELEASE_TAG" in os.environ or "COLAB_GPU" in os.environ:
+        return "colab"
+    return platform.node()
+
+
+def _cpu_model() -> str:
+    try:
+        with open("/proc/cpuinfo", encoding="utf-8") as f:
+            for ligne in f:
+                if ligne.startswith("model name"):
+                    return ligne.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return platform.processor() or platform.machine()
+
+
 def machine_label(cfg: dict) -> str:
     threads = cfg.get("n_threads") or cfg.get("threads") or os.cpu_count()
-    parts = [f"{platform.system()} {platform.release()}",
-             platform.processor() or platform.machine(), f"{threads} threads"]
+    parts = [machine_id(), f"{platform.system()} {platform.release()}",
+             _cpu_model(), f"{threads} threads"]
     try:
         import psutil
 
@@ -494,7 +512,7 @@ def _run(a, loader) -> int:
         if not ref:
             print("ATTENTION : aucune machine de référence désignée (config : evaluation.reference_machine) : "
                   "temps non comparables entre machines.")
-        elif ref != platform.node():
+        elif ref != machine_id():
             print(f"ATTENTION : cette machine n'est pas la machine de référence ('{ref}') : "
                   "temps non comparables.")
         per_tile_ms = time_tiles(tile_ids, load, segment, params, repeats)
