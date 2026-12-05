@@ -134,9 +134,9 @@ def main(argv=None) -> int:
     fig.tight_layout(); fig.savefig(out / f"fig3_surface_{a.split}.png", dpi=200); plt.close(fig)
 
     # 4. Temps par tuile
-    if all("temps_ms" in next(iter(data[v].values())) for v in versions):
+    if all("time_ms" in next(iter(data[v].values())) for v in versions):
         fig, ax = plt.subplots(figsize=(1.4 * len(versions) + 3, 4))
-        t = [col(data[v], communes, "temps_ms") for v in versions]
+        t = [col(data[v], communes, "time_ms") for v in versions]
         ax.bar(range(len(versions)), [np.nanmedian(x) for x in t], color=[cols[v] for v in versions])
         ax.set_xticks(range(len(versions))); ax.set_xticklabels(versions, rotation=20, ha="right")
         ax.set_ylabel("temps médian (ms/tuile)"); ax.set_title("Temps de calcul (machine d'exécution)")

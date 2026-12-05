@@ -205,6 +205,10 @@ def main() -> int:
                    "--versions", *[r[0] for r in runs], "--config", str(config)]
             if not lancer(log, f"figures ({sp})", cmd, a.dry_run):
                 echecs.append(f"figures/{sp}")
+            cmd2 = [PY, "src/fig_perf_temps.py", "--split", sp, "--config", str(config),
+                    "--versions", *[r[0] for r in runs]]
+            if not lancer(log, f"performance/temps ({sp})", cmd2, a.dry_run):
+                echecs.append(f"perf_temps/{sp}")
     else:
         log("\n== figures : src/figures.py absent ou vide, étape ignorée.")
 
