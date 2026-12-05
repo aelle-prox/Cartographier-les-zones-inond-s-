@@ -34,6 +34,8 @@ evaluation:
 
 versions:                   # nom -> couleur unique pour toutes les figures
   v0: {name: ndwi_otsu, color: "#7f7f7f"}
+  v0_tuile: {name: otsu_par_tuile, color: "#7f7f7f"}      # référence descriptive
+  v0_commun: {name: seuil_commun, color: "#17becf"}      # baseline officielle
   v1: {name: mndwi,     color: "#1f77b4"}
   v2: {name: morpho,    color: "#2ca02c"}
   v3: {name: adaptatif, color: "#ff7f0e"}

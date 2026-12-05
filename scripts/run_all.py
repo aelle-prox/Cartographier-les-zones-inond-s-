@@ -200,10 +200,13 @@ def main() -> int:
 
     fig = ROOT / "src" / "figures.py"
     if fig.exists() and fig.stat().st_size > 0:
-        if not lancer(log, "figures", [PY, "src/figures.py"], a.dry_run):
-            echecs.append("figures")
+        for sp in ["reglage"] + (["test"] if a.final else []):
+            cmd = [PY, "src/figures.py", "--split", sp, "--baseline", BASELINE,
+                   "--versions", *[r[0] for r in runs], "--config", str(config)]
+            if not lancer(log, f"figures ({sp})", cmd, a.dry_run):
+                echecs.append(f"figures/{sp}")
     else:
-        log("\n== figures : src/figures.py est vide, étape ignorée (à brancher par B).")
+        log("\n== figures : src/figures.py absent ou vide, étape ignorée.")
 
     if not a.dry_run:
         resume(dossier / "journal.csv", dossier / "resume.md", machine)
