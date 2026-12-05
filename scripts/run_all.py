@@ -56,6 +56,12 @@ RUNS = [
     ("v3", "v3", "{}"),
     ("v4", "v4", "{}"),
 ]
+def module_pret(module: str) -> bool:
+    """Vrai si src/methods/<module>_*.py existe et n'est pas vide."""
+    fichiers = sorted((ROOT / "src" / "methods").glob(f"{module}_*.py"))
+    return bool(fichiers) and fichiers[0].stat().st_size > 0
+
+
 SPLITS_FINAUX = ["test", "bolivie"]
 
 
@@ -135,6 +141,10 @@ def main() -> int:
         shutil.rmtree(dossier)       # rejeu « de zéro » : seul results/run_all/ est effacé, jamais results/
     log = Journal(dossier / "run_all.log")
     runs = [r for r in RUNS if not a.versions or r[0] in a.versions]
+    absents = [r[0] for r in runs if not module_pret(r[1])]
+    if absents:
+        log(f"ATTENTION : versions ignorées (module vide ou absent sur cette branche) : {absents}")
+    runs = [r for r in runs if module_pret(r[1])]
     if not runs:
         log(f"ERREUR : aucune version parmi {[r[0] for r in RUNS]}")
         return 2
