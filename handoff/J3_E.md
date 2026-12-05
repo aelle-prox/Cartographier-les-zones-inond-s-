@@ -9,7 +9,7 @@ Destinataire : D, E (jour 4)   Date/heure de fin : [à remplir]
 
 ## 2. Comment le relancer
 python scripts/00_check_env.py
-python src/methods/v4_foret.py --train
+python -m src.methods.v4_foret --train
 python src/evaluate.py --version v4 --split reglage
 Durée approximative : [..] min   Machine utilisée : [OS, RAM, CPU]
 
