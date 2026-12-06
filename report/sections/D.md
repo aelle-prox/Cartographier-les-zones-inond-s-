@@ -1,7 +1,7 @@
 # Section D : Améliorations de la baseline par traitement d'image
 
-Auteur : D. Statut : brouillon (jour 3).
-Les résultats chiffrés des versions de D sont marqués `[à compléter]` : ils ne seront inscrits qu'après l'évaluation sur le lot de réglage, depuis `results/journal.csv`. Les chiffres de la baseline sont ceux de `handoff/J2_C.md`.
+Auteur : D. Statut : brouillon (jour 4).
+Les décisions viennent de la comparaison officielle sur le lot de réglage (`src/compare.py`). Les cases marquées `[..]` sont à recopier depuis `results/journal.csv` ; les chiffres de la baseline sont ceux du journal (`v0_commun`).
 
 ## 1. Question posée
 
@@ -49,7 +49,7 @@ Testé seul, v3 utilise le NDWI (seul le seuil change). Choix final entre « tui
 
 ### 3.4 v5 : cumul
 
-Chaîne indice, puis seuil, puis nettoyage, avec uniquement les modifications qui passent le critère de conservation. Les options se changent sans modifier le code (`--option` de `scripts/lancer_d.py`).
+Chaîne indice, puis seuil, puis nettoyage, avec uniquement les modifications qui passent le critère de conservation. Les options se changent sans modifier le code (`--option` de `scripts/lancer_d.py`). La version v5 évaluée au jour 3 regroupe les trois modifications (MNDWI, seuil adaptatif par tuile, nettoyage) à titre exploratoire : aucune modification n'étant retenue (section 5), il n'y a pas de cumul à figer.
 
 ### 3.5 Paramètres de départ
 
@@ -74,7 +74,18 @@ Ce sont des points de départ. Toute modification se fait sur le lot de réglage
 - Temps de calcul : médiane de plusieurs répétitions, chargement des fichiers exclu, sur la machine de référence.
 - Outils : chaque version est évaluée avec `src/evaluate.py` (une version sur un split, ligne ajoutée au journal), puis toutes les candidates sont comparées à la baseline officielle `v0_commun` avec `src/compare.py`, en un seul appel (une seule famille de Holm, avec la forêt de E). `scripts/lancer_d.py` enchaîne ces appels pour les versions de D.
 
-## 5. Résultats sur le lot de réglage `[à compléter]`
+## 5. Résultats sur le lot de réglage
+
+Comparaison officielle contre `v0_commun` : 80 tuiles comparées, 9 écartées (IoU indéfini dans au moins une série, surtout des tuiles sans eau), famille de Holm de 6 versions (celles de D et la forêt de E), 10 000 tirages bootstrap, seuil de gain 0,02, alpha 0,05.
+
+| Version | Gain médian d'IoU [IC 95 %] | p (Holm) | Erreur de surface (réduction médiane, ha) | Décision |
+|---|---|---|---|---|
+| v1 MNDWI | −0,040 [−0,054 ; −0,008] | 0,326 | −1,68 (sans différence nette) | rejeter |
+| v2 morphologie | −0,000 [−0,001 ; +0,000] | 0,326 | 0,00 (sans différence nette) | rejeter |
+| v3 adaptatif (tuile) | +0,000 [+0,000 ; +0,000] | 0,328 | 0,00 (sans différence nette) | rejeter |
+| v3 adaptatif (local) | −0,029 [−0,044 ; −0,003] | 0,002 | −13,19 (dégradée) | rejeter |
+| v5 cumul exploratoire | −0,036 [−0,055 ; −0,010] | 0,326 | −0,98 (sans différence nette) | rejeter |
+| v4 forêt aléatoire (E, pour mémoire) | +0,037 [+0,017 ; +0,073] | < 0,001 | +1,51 (améliorée) | garder |
 
 | Version | IoU moyen | IoU médian | Dice moyen | Biais médian (ha) | Temps (ms/tuile) |
 |---|---|---|---|---|---|
@@ -82,18 +93,26 @@ Ce sont des points de départ. Toute modification se fait sur le lot de réglage
 | v1 MNDWI | [..] | [..] | [..] | [..] | [..] |
 | v2 morphologie | [..] | [..] | [..] | [..] | [..] |
 | v3 adaptatif (tuile) | [..] | [..] | [..] | [..] | [..] |
-| v3 adaptatif (local) | [..] | [..] | [..] | [..] | [..] |
-| v5 cumul | [..] | [..] | [..] | [..] | [..] |
+| v3 adaptatif (local) | 0,461 | 0,448 | 0,561 | [..] | [..] |
+| v5 cumul exploratoire | 0,510 | 0,533 | 0,606 | [..] | [..] |
 
-| Version | Gain médian d'IoU [IC 95 %] | p (Holm) | Décision |
-|---|---|---|---|
-| v1, v2, v3 (tuile), v3 (local), v5 | [..] | [..] | [garder ou rejeter] |
+Les temps de D n'ont pas été mesurés au jour 4 (Colab n'est pas la machine de référence) : ils le seront au jour 5, en une seule session.
 
-Pour chaque version : hypothèse, verdict (confirmée, infirmée ou non conclue) et raison de la décision. `[à compléter]`
+### Verdict par hypothèse
+
+- **v1 (MNDWI) : non confirmée.** Le gain médian est négatif et aucun gain d'au moins 0,02 n'apparaît. Après correction de Holm, la baisse n'est pas significative (p = 0,326). Un détail à examiner : la réduction moyenne de l'erreur de surface est positive (+36 ha) alors que la médiane est négative (−1,7 ha), ce qui suggère que le MNDWI évite quelques très grosses fausses alertes mais fait perdre de l'eau sur beaucoup de tuiles. C'est une piste à vérifier sur les images, pas un résultat établi.
+- **v2 (morphologie) : sans effet.** Le gain médian est nul : avec les valeurs par défaut (objets et trous de moins de 10 pixels, sans ouverture), le masque de la baseline change très peu. Rejetée.
+- **v3 par tuile : sans effet.** Le gain est nul sur la médiane, ce qui indique que le seuil adaptatif retombe presque toujours sur le seuil commun (garde-fou de séparabilité à 0,80). Cette explication n'est pas encore vérifiée : il faudrait compter les tuiles dont le seuil diffère du seuil commun.
+- **v3 local : infirmée.** Dégradation de l'IoU (−0,029) et de l'erreur de surface (médiane −13 ha), significative après Holm. Cela correspond à la limite prévue : dans un grand plan d'eau, la moyenne locale monte et le seuil perd des pixels d'eau. Cause non vérifiée sur les images.
+- **v5 (cumul) :** aucune modification n'ayant passé le critère, il n'y a pas de cumul retenu ; la version exploratoire qui combine les trois est moins bonne que la baseline.
+
+### Conclusion
+
+Aucune des modifications classiques testées par D ne remplit le critère de conservation (gain médian d'au moins 0,02 et p de Holm inférieure à 0,05). Pour les versions de D, la baseline NDWI avec seuil commun reste donc la référence sur ce lot, et la seule version conservée dans cette phase est la forêt aléatoire de E. Ce résultat est cohérent avec le plafond calculé par C (un seuil adaptatif idéal gagnerait au plus 0,06 d'IoU) : sur ces données, les erreurs du NDWI (nuages, ombres, sol humide, absence d'eau) ne se corrigent pas par un simple changement de seuil ou d'indice.
 
 ## 6. Analyse des échecs `[à compléter]`
 
-Typologie à remplir avec un exemple visuel par catégorie : nuages, ombres, bâti, sol humide, eau permanente (si le protocole l'exclut de la classe « eau »). Pistes déjà identifiées par C : tuiles du Pakistan et de la Somalie, et tuiles avec moins de 1 % d'eau.
+Typologie à remplir avec un exemple visuel par catégorie : nuages, ombres, bâti, sol humide, eau permanente (si le protocole l'exclut de la classe « eau »). Pistes déjà identifiées par C : tuiles du Pakistan et de la Somalie, et tuiles avec moins de 1 % d'eau. À faire avec `results/per_tile/` : repérer les tuiles où v1 et v3 (local) perdent le plus par rapport à la baseline, puis regarder les images.
 
 ## 7. Limites
 

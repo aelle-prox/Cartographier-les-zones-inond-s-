@@ -5,7 +5,7 @@ Destinataire : E, puis D au jour 4    Date/heure de fin : [à compléter]
 ## 1. Ce qui est fait
 
 - Code de D adapté à l'interface du dépôt (`segment(tile, **params)`, tuile ou tableau de bandes) et testé sur tuiles synthétiques : v1 (MNDWI), v2 (morphologie), v3 (seuil adaptatif, modes tuile et local), v5 (cumul).
-- Évaluation par les outils officiels (`evaluate.py`, `compare.py`) vérifiée de bout en bout sur des tuiles synthétiques. Pas encore faite : évaluation sur les vraies tuiles du lot de réglage.
+- Évaluation par les outils officiels (`evaluate.py`, `compare.py`) vérifiée de bout en bout sur des tuiles synthétiques. L'évaluation sur les vraies tuiles du lot de réglage a été faite ensuite : voir `J4_D.md`.
 
 ## 2. Comment le relancer (commandes exactes, depuis la racine du dépôt)
 
