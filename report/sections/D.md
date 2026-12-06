@@ -1,7 +1,7 @@
 # Section D : Améliorations de la baseline par traitement d'image
 
 Auteur : D. Statut : brouillon (jour 4).
-Les décisions viennent de la comparaison officielle sur le lot de réglage (`src/compare.py`). Les cases marquées `[..]` sont à recopier depuis `results/journal.csv` ; les chiffres de la baseline sont ceux du journal (`v0_commun`).
+Les décisions viennent de la comparaison commune de toutes les candidates sur le lot de réglage (`src/compare.py`). Les statistiques descriptives ci-dessous proviennent du rejeu du 06/12/2026 ; la comparaison enregistrée dans `results/comparaison_officielle_reglage.txt` et le nouveau rejeu donnent les mêmes décisions.
 
 ## 1. Question posée
 
@@ -90,17 +90,17 @@ Comparaison officielle contre `v0_commun` : 80 tuiles comparées, 9 écartées (
 | Version | IoU moyen | IoU médian | Dice moyen | Biais médian (ha) | Temps (ms/tuile) |
 |---|---|---|---|---|---|
 | v0_commun (baseline) | 0,505 | 0,589 | 0,601 | +1,1 | 4,7 |
-| v1 MNDWI | [..] | [..] | [..] | [..] | [..] |
-| v2 morphologie | [..] | [..] | [..] | [..] | [..] |
-| v3 adaptatif (tuile) | [..] | [..] | [..] | [..] | [..] |
-| v3 adaptatif (local) | 0,461 | 0,448 | 0,561 | [..] | [..] |
-| v5 cumul exploratoire | 0,510 | 0,533 | 0,606 | [..] | [..] |
+| v1 MNDWI | 0,507 | 0,529 | 0,604 | +2,83 | non mesuré |
+| v2 morphologie | 0,506 | 0,590 | 0,601 | 0,00 | non mesuré |
+| v3 adaptatif (tuile) | 0,507 | 0,589 | 0,602 | +0,34 | non mesuré |
+| v3 adaptatif (local) | 0,461 | 0,448 | 0,560 | +29,70 | non mesuré |
+| v5 cumul exploratoire | 0,510 | 0,533 | 0,606 | +1,69 | non mesuré |
 
-Les temps de D n'ont pas été mesurés au jour 4 (Colab n'est pas la machine de référence) : ils le seront au jour 5, en une seule session.
+Les biais sont les médianes par tuile du journal. Les scores de ce tableau proviennent du rejeu commun du 06/12/2026 sous Python 3.12.9 ; les temps ne sont pas mesurés, car ce rejeu a été lancé avec `--no-timing`.
 
 ### Verdict par hypothèse
 
-- **v1 (MNDWI) : non confirmée.** Le gain médian est négatif et aucun gain d'au moins 0,02 n'apparaît. Après correction de Holm, la baisse n'est pas significative (p = 0,326). Un détail à examiner : la réduction moyenne de l'erreur de surface est positive (+36 ha) alors que la médiane est négative (−1,7 ha), ce qui suggère que le MNDWI évite quelques très grosses fausses alertes mais fait perdre de l'eau sur beaucoup de tuiles. C'est une piste à vérifier sur les images, pas un résultat établi.
+- **v1 (MNDWI) : non conservée ; dégradation probable.** Le gain médian est négatif (−0,040) et l'intervalle bootstrap est entièrement négatif [−0,054 ; −0,008], mais la p-valeur corrigée de Holm (0,326) ne permet pas de conclure à une différence statistiquement significative. La réduction moyenne de l'erreur de surface est positive alors que sa médiane est négative ; ce contraste doit être étudié sur les tuiles, sans en déduire une cause avant inspection.
 - **v2 (morphologie) : sans effet.** Le gain médian est nul : avec les valeurs par défaut (objets et trous de moins de 10 pixels, sans ouverture), le masque de la baseline change très peu. Rejetée.
 - **v3 par tuile : sans effet.** Le gain est nul sur la médiane, ce qui indique que le seuil adaptatif retombe presque toujours sur le seuil commun (garde-fou de séparabilité à 0,80). Cette explication n'est pas encore vérifiée : il faudrait compter les tuiles dont le seuil diffère du seuil commun.
 - **v3 local : infirmée.** Dégradation de l'IoU (−0,029) et de l'erreur de surface (médiane −13 ha), significative après Holm. Cela correspond à la limite prévue : dans un grand plan d'eau, la moyenne locale monte et le seuil perd des pixels d'eau. Cause non vérifiée sur les images.

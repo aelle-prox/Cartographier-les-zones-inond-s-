@@ -17,7 +17,7 @@ Les méthodes à seuil (NDWI, MNDWI + Otsu) n'utilisent qu'un ou deux canaux. Un
 | V4 forêt aléatoire | 0,600 | 0,657 | 0,691 | 8,0 | 17,1 % |
 
 Gain médian d'IoU par tuile de V4 sur la baseline : +0,035, IC à 95 % [+0,016 ; +0,073] (bootstrap sur les tuiles), p de Wilcoxon corrigé par Holm < 0,001, sur 81 tuiles (8 tuiles écartées car l'IoU est indéfini dans au moins une série). Le critère du protocole (gain médian ≥ 0,02 et p Holm < 0,05) est rempli ; le garde-fou sur l'erreur de surface est aussi satisfait (réduction médiane de 1,5 ha, p Holm = 0,004). Les surfaces utilisent l'aire de pixel propre à chaque tuile.
-Temps : 1,35 s par tuile en médiane sur Colab (2 coeurs) ; non comparable à la machine de référence. Résultats sur le test et la Bolivie : à compléter après gel-v1.
+Temps : 1,35 s par tuile en médiane sur Colab (2 coeurs) ; cette mesure n'est pas comparable à la machine de référence Tchactchouang. Le rejeu local du 06/12/2026 avec scikit-learn 1.5.2 obtient IoU moyen 0,5998 et médian 0,657 ; une tuile (Ghana_895194) diffère du CSV de référence de E (Colab, scikit-learn 1.6.1) dans les prédictions de quelques pixels. La cause exacte n'est pas établie, et le contrôle strict de correspondance V4 échoue. Résultats sur le test et la Bolivie : à compléter après gel-v1.
 Attention : le seuil de la baseline est réglé sur ces mêmes tuiles et la forêt est entraînée sur les mêmes pays ; ces chiffres sont donc exploratoires.
 
 ## Limites et échecs
