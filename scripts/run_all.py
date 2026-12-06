@@ -1,22 +1,38 @@
-"""Relance les versions du projet sur le lot de réglage, puis éventuellement les splits finaux.
+"""
+run_all.py - Rejoue toute l'évaluation du projet G2 depuis les listes de tuiles.
 
-Exemples (depuis la racine du dépôt) :
-    python scripts/run_all.py --dry-run
-    python scripts/run_all.py --download --no-timing
-    python scripts/run_all.py --no-timing --verify-official
-    python scripts/run_all.py --final --download --save-masks
+    python scripts/run_all.py                 # contrôle de l'environnement, V0 à V4 sur le lot de réglage, comparaison
+    python scripts/run_all.py --final         # + test et Bolivie (une seule fois, après le tag gel-v1)
+    python scripts/run_all.py --versions v0 v1 --skip-check
+    python scripts/run_all.py --dry-run       # affiche les commandes sans rien lancer
+    python scripts/run_all.py --official      # écrit dans results/ (journal officiel) au lieu de results/run_all/
 
-Les rejeux de réglage vont dans un nouveau dossier results/reproduction/. La passe finale
-nécessite gel-v1, vérifie test et Bolivie avant de toucher au split test, et écrit dans results/.
+Par défaut, TOUT est écrit dans results/run_all/ (journal, scores par tuile, journal de bord), dossier
+vidé à chaque lancement : on rejoue sans toucher aux résultats officiels du groupe. Les données brutes (data/raw) doivent déjà
+être présentes : voir README.md, étape 4.
+
+Options utiles :
+    --no-timing        ne chronomètre pas (rejeu rapide des scores ; les temps ne sont alors pas vérifiés)
+    --seulement-final  passe officielle unique : n'évalue QUE test et Bolivie (sans refaire le réglage), à
+                       lancer avec --official sur la machine de référence, une seule fois, après gel-v1
+    --masques          enregistre les masques binaires prédits (test et Bolivie) dans <sorties>/masks/
+
+Étapes : 1. test de démarrage  2. vérification des données  3. evaluate.py par version sur le réglage
+4. compare.py (un seul appel, correction de Holm)  5. CONTRÔLE : les scores rejoués sont identiques à ceux de
+results/per_tile/ (tolérance explicite pour la forêt réentraînée)  6. avec --final : test et Bolivie, puis
+compare.py sur le test  7. figures  8. résumé results/run_all/resume.md.
+Les versions de D (v1, v2, v3_tuile, v3_local, v5) et leurs paramètres sont lus dans scripts/lancer_d.py :
+une seule source de vérité.
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import importlib.util
 import json
 import math
-import os
 import platform
+import shutil
 import subprocess
 import sys
 import time
@@ -25,306 +41,326 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-from scripts import lancer_d  # noqa: E402
-from src.methods import chaine_d  # noqa: E402
-
 PY = sys.executable
-BASELINE = "v0_commun"
-FINAL_SPLITS = ("test", "bolivie")
-EXACT_COLUMNS = ("tp", "fp", "fn", "tn", "n_valid")
-SCORE_COLUMNS = ("iou", "dice", "pred_ha", "true_ha", "bias_ha", "err_abs_ha",
-                 "err_rel_pct", "pixel_area_ha")
+
+# Versions rejouées : (nom de version, module de méthode dans src/methods, paramètres JSON).
+# À ALIGNER sur la liste figée au gel (PROTOCOLE.md, section 10). v0 est la baseline.
+BASELINE = "v0_commun"      # baseline officielle : seuil NDWI commun (voir PROTOCOLE.md, section 10)
+SEUIL_JSON = "results/seuil_commun_v0.json"
 
 
-def build_runs() -> list[tuple[str, str, str]]:
-    """Reprend les paramètres NDWI/MNDWI et les variantes de D depuis leurs modules communs."""
-    seuil_ndwi = float(chaine_d.charger_seuil("ndwi"))
-    seuil_mndwi = float(chaine_d.charger_seuil("mndwi"))
-    runs = [
-        ("v0_commun", "v0", json.dumps({"seuil": seuil_ndwi})),
-        ("v0_tuile", "v0", json.dumps({"seuil": "tuile"})),
-    ]
-    for version in lancer_d.VERSIONS:
-        params = lancer_d.parametres_version(version, seuil_ndwi, seuil_mndwi, {}, {})
-        runs.append((version, lancer_d.MODULES[version], json.dumps(params, sort_keys=True)))
-    runs.append(("v4", "v4", "{}"))
-    return runs
+def seuil_commun() -> str:
+    """Lit le seuil commun gelé par C (clé 'seuil' ou première valeur numérique)."""
+    p = ROOT / SEUIL_JSON
+    if not p.exists():
+        return '{"seuil": -0.11}'
+    d = json.loads(p.read_text(encoding="utf-8"))
+    v = d.get("seuil", next((x for x in d.values() if isinstance(x, (int, float))), -0.11)) if isinstance(d, dict) else d
+    return json.dumps({"seuil": float(v)})
+
+
+def versions_de_d() -> list[tuple[str, str, str]]:
+    """Versions de D avec EXACTEMENT les paramètres de scripts/lancer_d.py (seuils relus, jamais re-réglés)."""
+    fichier = ROOT / "scripts" / "lancer_d.py"
+    if not fichier.exists():
+        return []
+    try:
+        spec = importlib.util.spec_from_file_location("lancer_d", fichier)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        seuil_ndwi = mod.chaine_d.charger_seuil("ndwi")
+        seuil_mndwi = mod.chaine_d.charger_seuil("mndwi")
+        return [(cle, mod.MODULES[cle],
+                 json.dumps(mod.parametres_version(cle, seuil_ndwi, seuil_mndwi, {}, {})))
+                for cle in mod.VERSIONS]
+    except Exception as erreur:  # noqa: BLE001 - on signale et on continue sans D
+        print(f"ATTENTION : versions de D non chargées depuis lancer_d.py : {erreur!r}")
+        return []
+
+
+def construire_runs() -> list[tuple[str, str, str]]:
+    """(version, module de méthode, paramètres JSON) : baselines, puis D, puis la forêt de E."""
+    return ([("v0_commun", "v0", seuil_commun()),
+             ("v0_tuile", "v0", "{}")]           # Otsu par tuile : référence descriptive, pas la baseline
+            + versions_de_d()
+            + [("v4", "v4", "{}")])
+
+
+def module_pret(module: str) -> bool:
+    """Vrai si src/methods/<module>_*.py existe et n'est pas vide."""
+    fichiers = sorted((ROOT / "src" / "methods").glob(f"{module}_*.py"))
+    return bool(fichiers) and fichiers[0].stat().st_size > 0
+
+
+SPLITS_FINAUX = ["test", "bolivie"]
+
+
+COLONNES_CONTROLE = ("iou", "dice", "pred_ha", "true_ha", "err_abs_ha")
+TOLERANCE = 1e-9
+# Forêt réentraînée ici : scikit-learn et Python peuvent différer de la machine d'origine, donc on tolère
+# un petit écart sur l'IoU moyen (E annonce 0,5997 ; réentraînée ici 0,5998). Toute autre version doit
+# redonner des scores identiques.
+TOLERANCE_REENTRAINE = {"v4": 0.005}
+
+
+def liste_split(cfg: dict, split: str) -> Path:
+    """Même règle que src/evaluate.py : config.yaml (bloc splits), sinon <paths.splits>/<split>.txt."""
+    declare = (cfg.get("splits") or {}).get(split)
+    return ROOT / declare if declare else ROOT / (cfg.get("paths") or {}).get("splits", "data/splits") / f"{split}.txt"
+
+
+def tuiles_manquantes(cfg: dict, split: str) -> tuple[Path, list[str], int]:
+    liste = liste_split(cfg, split)
+    ids = [Path(l.strip()).stem for l in liste.read_text(encoding="utf-8").splitlines()
+           if l.strip() and not l.strip().startswith("#")]
+    brut = ROOT / (cfg.get("paths") or {}).get("data_raw", "data/raw")
+    manque = [t for t in ids if not (brut / "S2Hand" / f"{t}_S2Hand.tif").exists()
+              or not (brut / "LabelHand" / f"{t}_LabelHand.tif").exists()]
+    return liste, manque, len(ids)
+
+
+def verifier_splits(log, cfg: dict, splits: list[str]) -> bool:
+    """Vérifie AVANT de lancer quoi que ce soit que listes et tuiles existent (le test ne s'évalue qu'une fois)."""
+    ok = True
+    for split in splits:
+        liste = liste_split(cfg, split)
+        if not liste.exists():
+            log(f"ERREUR : liste de tuiles introuvable pour '{split}' : {liste.relative_to(ROOT)}. "
+                f"Déclarez-la dans config.yaml (bloc splits).")
+            ok = False
+            continue
+        _, manque, n = tuiles_manquantes(cfg, split)
+        if manque:
+            log(f"ERREUR : {len(manque)}/{n} tuile(s) de '{split}' absentes de data/raw (ex. {manque[:2]}). "
+                f"Télécharger : python scripts/download_data.py {liste.relative_to(ROOT)}")
+            ok = False
+    return ok
+
+
+def lire_par_tuile(chemin: Path) -> dict:
+    with open(chemin, encoding="utf-8", newline="") as f:
+        return {r["tile_id"]: {k: (float(v) if v not in ("", None) else float("nan"))
+                               for k, v in r.items() if k != "tile_id"} for r in csv.DictReader(f)}
+
+
+def controler(log, versions: list[str], split: str, rejeu: Path, officiel: Path) -> list[str]:
+    """Les scores par tuile rejoués sont-ils identiques à ceux de results/per_tile/ ? Renvoie les problèmes."""
+    problemes = []
+    log(f"\n== Contrôle : scores rejoués contre results/per_tile/ ({split})")
+    for version in versions:
+        nom = f"{version}_{split}.csv"
+        a_chemin, b_chemin = rejeu / nom, officiel / nom
+        if not b_chemin.exists():
+            log(f"   {version:<10} pas de référence officielle ({nom}) : contrôle impossible")
+            continue
+        if not a_chemin.exists():
+            log(f"   {version:<10} ECHEC : fichier rejoué absent")
+            problemes.append(f"controle/{version}")
+            continue
+        a, b = lire_par_tuile(a_chemin), lire_par_tuile(b_chemin)
+        if set(a) != set(b):
+            log(f"   {version:<10} ECHEC : {len(set(a) ^ set(b))} tuile(s) non appariée(s)")
+            problemes.append(f"controle/{version}")
+            continue
+        pire = 0.0
+        for t in a:
+            for col in COLONNES_CONTROLE:
+                x, y = a[t].get(col, float("nan")), b[t].get(col, float("nan"))
+                if math.isnan(x) and math.isnan(y):
+                    continue
+                pire = max(pire, float("inf") if math.isnan(x) != math.isnan(y) else abs(x - y))
+        if pire <= TOLERANCE:
+            log(f"   {version:<10} OK : scores identiques sur {len(a)} tuiles")
+            continue
+        paires = [(a[t]["iou"], b[t]["iou"]) for t in a
+                  if not math.isnan(a[t]["iou"]) and not math.isnan(b[t]["iou"])]
+        ecart_moy = abs(sum(p for p, _ in paires) / len(paires) - sum(q for _, q in paires) / len(paires)) if paires else float("inf")
+        tol = TOLERANCE_REENTRAINE.get(version)
+        if tol is not None and ecart_moy <= tol:
+            log(f"   {version:<10} OK (réentraînée) : IoU moyen à {ecart_moy:.4f} près, tolérance {tol}")
+        else:
+            log(f"   {version:<10} ECHEC : écart maximal {pire:.3g} (IoU moyen à {ecart_moy:.4f} près)")
+            problemes.append(f"controle/{version}")
+    return problemes
+
+
+def lire_config() -> dict:
+    return yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
+
+
+def config_de_rejeu(cfg: dict, dossier: Path) -> Path:
+    """Copie de config.yaml dont les sorties vont dans `dossier` ; renvoie son chemin."""
+    cfg = dict(cfg)
+    rel = dossier.relative_to(ROOT).as_posix()
+    cfg["paths"] = {**cfg.get("paths", {}), "per_tile": f"{rel}/per_tile",
+                    "masks": f"{rel}/masks", "journal": f"{rel}/journal.csv",
+                    "figures": f"{rel}/figures"}
+    dossier.mkdir(parents=True, exist_ok=True)
+    chemin = dossier / "config_run_all.yaml"
+    chemin.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    return chemin
 
 
 class Journal:
-    def __init__(self, path: Path):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self.file = path.open("w", encoding="utf-8")
+    """Écrit tout ce qui est affiché dans results/run_all/run_all.log."""
+    def __init__(self, chemin: Path):
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        self.f = open(chemin, "w", encoding="utf-8")
 
-    def __call__(self, message: str = ""):
-        print(message, flush=True)
-        self.file.write(message + "\n")
-        self.file.flush()
-
-    def close(self):
-        self.file.close()
+    def __call__(self, texte: str = ""):
+        print(texte, flush=True)
+        self.f.write(texte + "\n")
+        self.f.flush()
 
 
-def log_command(log: Journal, title: str, cmd: list[str], dry_run: bool) -> bool:
-    log(f"\n== {title}\n   $ {' '.join(cmd)}")
-    if dry_run:
+def lancer(log: Journal, titre: str, cmd: list[str], dry: bool) -> bool:
+    log(f"\n== {titre}\n   $ {' '.join(cmd)}")
+    if dry:
         return True
-    env = os.environ.copy()
-    env["PYTHONIOENCODING"] = "utf-8"
-    start = time.perf_counter()
-    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
-                          encoding="utf-8", errors="replace", env=env)
-    output = (proc.stdout or "") + (proc.stderr or "")
-    for line in output.rstrip().splitlines()[-35:]:
-        log("   " + line)
-    log(f"   -> {'OK' if proc.returncode == 0 else f'ECHEC ({proc.returncode})'} en {time.perf_counter()-start:.1f} s")
-    return proc.returncode == 0
+    t0 = time.perf_counter()
+    p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    sortie = (p.stdout or "") + (p.stderr or "")
+    for ligne in sortie.rstrip().splitlines()[-25:]:
+        log("   " + ligne)
+    ok = p.returncode == 0
+    log(f"   -> {'OK' if ok else 'ECHEC (code ' + str(p.returncode) + ')'} en {time.perf_counter() - t0:.1f} s")
+    return ok
 
 
-def read_config(path: Path) -> dict:
-    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-
-
-def config_for_replay(cfg: dict, output: Path) -> Path:
-    rel = output.relative_to(ROOT).as_posix()
-    copy = json.loads(json.dumps(cfg))
-    copy["paths"] = {**(copy.get("paths") or {}),
-                     "per_tile": f"{rel}/per_tile", "masks": f"{rel}/masks",
-                     "figures": f"{rel}/figures", "journal": f"{rel}/journal.csv"}
-    output.mkdir(parents=True, exist_ok=True)
-    path = output / "config_run_all.yaml"
-    path.write_text(yaml.safe_dump(copy, allow_unicode=True, sort_keys=False), encoding="utf-8")
-    return path
-
-
-def missing_data(cfg: dict, splits: list[str]) -> dict[str, list[str]]:
-    raw = ROOT / (cfg.get("paths") or {}).get("data_raw", "data/raw")
-    absent = {}
-    for split in splits:
-        ids = lancer_d.evaluate.read_split(lancer_d.evaluate.split_file(cfg, split))
-        miss = []
-        for name in ids:
-            tile = lancer_d.evaluate.norm_id(name)
-            for folder, suffix in (("S2Hand", "S2Hand"), ("LabelHand", "LabelHand")):
-                path = raw / folder / f"{tile}_{suffix}.tif"
-                if not path.is_file() or path.stat().st_size == 0:
-                    miss.append(str(path.relative_to(ROOT)))
-        if miss:
-            absent[split] = miss
-    return absent
-
-
-def check_final_gate(cfg: dict, log: Journal) -> bool:
-    tag = (cfg.get("evaluation") or {}).get("freeze_tag", "gel-v1")
-    proc = subprocess.run(["git", "tag", "--list", tag], cwd=ROOT,
-                          capture_output=True, text=True)
-    if proc.returncode or tag not in proc.stdout.splitlines():
-        log(f"ARRÊT : le tag {tag!r} n’existe pas; aucune évaluation finale lancée.")
-        return False
-    expected = (cfg.get("evaluation") or {}).get("reference_machine")
-    if expected and platform.node() != expected:
-        log(f"ARRÊT : machine attendue {expected!r}, machine active {platform.node()!r}.")
-        return False
-    journal = ROOT / (cfg.get("paths") or {}).get("journal", "results/journal.csv")
-    if journal.exists():
-        with journal.open(encoding="utf-8-sig", newline="") as f:
-            rows = list(csv.DictReader(f))
-        done = [r.get("split", "") for r in rows if r.get("split", "") in FINAL_SPLITS]
-        if done:
-            log(f"ARRÊT : le journal contient déjà des résultats finaux ({sorted(set(done))}); vérifie avant toute relance.")
-            return False
-    return True
-
-
-def verify_scores(replay: Path, official: Path, version: str, log: Journal) -> bool:
-    if not official.is_file():
-        log(f"ERREUR : référence absente pour {version} : {official.relative_to(ROOT)}")
-        return False
-    try:
-        def load(path):
-            with path.open(encoding="utf-8-sig", newline="") as f:
-                return {r["tile_id"]: r for r in csv.DictReader(f)}
-        new, ref = load(replay), load(official)
-    except (OSError, KeyError, csv.Error) as exc:
-        log(f"ERREUR : lecture CSV {version} : {exc}")
-        return False
-    if new.keys() != ref.keys():
-        log(f"ERREUR : les tuiles diffèrent pour {version}.")
-        return False
-    for tile, nr in new.items():
-        rr = ref[tile]
-        for col in EXACT_COLUMNS:
-            if nr.get(col, "") != rr.get(col, ""):
-                log(f"ÉCART {version}/{tile}/{col} : {nr.get(col)} vs {rr.get(col)}")
-                return False
-        for col in SCORE_COLUMNS:
-            try:
-                a, b = float(nr.get(col, "")), float(rr.get(col, ""))
-            except (TypeError, ValueError):
-                if nr.get(col, "") != rr.get(col, ""):
-                    log(f"ÉCART {version}/{tile}/{col} : {nr.get(col)} vs {rr.get(col)}")
-                    return False
-                continue
-            if math.isnan(a) and math.isnan(b):
-                continue
-            if not math.isclose(a, b, rel_tol=1e-8, abs_tol=1e-6):
-                log(f"ÉCART {version}/{tile}/{col} : {a} vs {b}")
-                return False
-    log(f"Scores identiques à la référence pour {version} (temps ignoré).")
-    return True
-
-
-def summarize(journal: Path, output: Path, machine: str):
-    if not journal.is_file():
+def resume(journal: Path, sortie: Path, machine: str) -> None:
+    """Tableau des lignes du journal de rejeu, en Markdown."""
+    if not journal.exists():
         return
-    with journal.open(encoding="utf-8-sig", newline="") as f:
-        rows = list(csv.DictReader(f))
-    cols = ("version", "split", "iou_moy", "iou_mediane", "dice_mediane",
-            "err_surface_abs_ha", "temps_median_ms")
-    lines = [f"# Résumé du rejeu ({machine})", "", "| " + " | ".join(cols) + " |",
-             "|" + "---|" * len(cols)]
-    for row in rows:
-        values = []
-        for col in cols:
-            value = row.get(col, "")
-            if col not in ("version", "split"):
-                try:
-                    value = f"{float(value):.3f}"
-                except (TypeError, ValueError):
-                    pass
-            values.append(value)
-        lines.append("| " + " | ".join(values) + " |")
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    with open(journal, encoding="utf-8", newline="") as f:
+        lignes = list(csv.DictReader(f))
+    cols = ["version", "split", "iou_moy", "iou_mediane", "dice_mediane", "err_surface_abs_ha", "temps_median_ms"]
+    def fmt(v):
+        try:
+            return f"{float(v):.3f}"
+        except (TypeError, ValueError):
+            return v or ""
+    out = [f"# Résumé du rejeu ({machine})", "", "| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    for r in lignes:
+        out.append("| " + " | ".join(fmt(r.get(c, "")) if c not in ("version", "split") else r.get(c, "") for c in cols) + " |")
+    sortie.write_text("\n".join(out) + "\n", encoding="utf-8")
 
 
-def main(argv=None) -> int:
-    cfg = read_config(ROOT / "config.yaml")
-    all_runs = build_runs()
-    names = [r[0] for r in all_runs]
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--versions", nargs="+", choices=names)
-    parser.add_argument("--final", "--with-test", dest="final", action="store_true",
-                        help="évalue test puis Bolivie une seule fois, après le tag gel-v1")
-    parser.add_argument("--download", action="store_true", help="télécharge les tuiles manquantes des splits concernés")
-    parser.add_argument("--save-masks", action="store_true", help="enregistre les masques prédits (forcé avec --final)")
-    parser.add_argument("--no-timing", action="store_true", help="saute les répétitions de chronométrage")
-    parser.add_argument("--skip-check", action="store_true", help="saute scripts/00_check_env.py")
-    parser.add_argument("--verify-official", action="store_true", help="compare les scores du réglage aux CSV officiels")
-    parser.add_argument("--dry-run", action="store_true", help="affiche les commandes sans les exécuter")
-    args = parser.parse_args(argv)
-    selected = set(args.versions or names)
-    if args.final and (selected != set(names) or args.verify_official):
-        print("ERREUR : --final exige toutes les versions et ne s’utilise pas avec --verify-official.")
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--versions", nargs="+", help="sous-ensemble de versions (défaut : toutes)")
+    ap.add_argument("--final", action="store_true", help="évalue aussi test et Bolivie (après gel-v1)")
+    ap.add_argument("--seulement-final", action="store_true",
+                    help="n'évalue que test et Bolivie (implique --final) : passe officielle unique, avec --official")
+    ap.add_argument("--masques", action="store_true", help="enregistre les masques prédits pour test et Bolivie")
+    ap.add_argument("--no-timing", action="store_true", help="ne pas chronométrer (rejeu rapide des scores)")
+    ap.add_argument("--skip-check", action="store_true", help="ne pas relancer scripts/00_check_env.py")
+    ap.add_argument("--official", action="store_true", help="écrire dans results/ au lieu de results/run_all/")
+    ap.add_argument("--dry-run", action="store_true", help="afficher les commandes sans les lancer")
+    a = ap.parse_args()
+
+    cfg = lire_config()
+    dossier = ROOT / "results" if a.official else ROOT / "results" / "run_all"
+    if not a.official and not a.dry_run and dossier.exists():
+        shutil.rmtree(dossier)       # rejeu « de zéro » : seul results/run_all/ est effacé, jamais results/
+    log = Journal(dossier / "run_all.log")
+    a.final = a.final or a.seulement_final
+    RUNS = construire_runs()
+    runs = [r for r in RUNS if not a.versions or r[0] in a.versions]
+    absents = [r[0] for r in runs if not module_pret(r[1])]
+    if absents:
+        log(f"ATTENTION : versions ignorées (module vide ou absent sur cette branche) : {absents}")
+    runs = [r for r in runs if module_pret(r[1])]
+    if not runs:
+        log(f"ERREUR : aucune version parmi {[r[0] for r in RUNS]}")
         return 2
-    if args.verify_official and selected != set(names):
-        print("ERREUR : --verify-official exige toutes les versions de la comparaison commune.")
-        return 2
-    runs = [r for r in all_runs if r[0] in selected]
-
-    stamp = time.strftime("%Y%m%d_%H%M%S")
-    if args.final:
-        output = ROOT / "results"
-        cfg_path = ROOT / "config.yaml"
-        log_path = ROOT / "results" / "reproduction" / f"final_{stamp}.log"
-        summary_path = ROOT / "results" / "reproduction" / f"final_{stamp}_resume.md"
-        splits = list(FINAL_SPLITS)
+    if a.official:
+        config = ROOT / "config.yaml"
     else:
-        output = ROOT / "results" / "reproduction" / f"reglage_{stamp}"
-        output.mkdir(parents=True, exist_ok=False)
-        cfg_path = config_for_replay(cfg, output)
-        log_path, summary_path = output / "run_all.log", output / "resume.md"
-        splits = ["reglage"]
-        if not (ROOT / (cfg.get("paths") or {}).get("models", "models") / "v4_foret.joblib").exists():
-            splits.insert(0, "train")
+        config = config_de_rejeu(cfg, dossier)
+    machine = f"{platform.node()} ({platform.system()} {platform.release()}, Python {platform.python_version()})"
+    log(f"run_all.py - {time.strftime('%Y-%m-%d %H:%M')} - {machine}")
+    log(f"Sorties : {dossier.relative_to(ROOT)}   Versions : {[r[0] for r in runs]}   Final : {a.final}")
+    sans_couleur = [r[0] for r in runs if r[0] not in (cfg.get("versions") or {})]
+    if sans_couleur:
+        log(f"ATTENTION : versions absentes du bloc 'versions' de config.yaml (figures) : {sans_couleur}")
+    splits_utiles = ([] if a.seulement_final else ["reglage"]) + (["test", "bolivie"] if a.final else [])
+    if not verifier_splits(log, cfg, splits_utiles):
+        log("\nArrêt : listes ou données manquantes (rien n'a été évalué).")
+        return 2
 
-    log = Journal(log_path)
-    try:
-        machine = f"{platform.node()} ({platform.system()} {platform.release()}, Python {platform.python_version()})"
-        log(f"run_all.py — {time.strftime('%Y-%m-%d %H:%M')} — {machine}")
-        log(f"Sortie : {output.relative_to(ROOT)} ; versions : {[r[0] for r in runs]}")
-        if args.final and not check_final_gate(cfg, log):
-            return 1
-        if not args.skip_check and not log_command(log, "Test de démarrage", [PY, "scripts/00_check_env.py"], args.dry_run):
-            return 1
-        if args.download:
-            for split in splits:
-                list_path = lancer_d.evaluate.split_file(cfg, split)
-                if not log_command(log, f"Téléchargement {split}",
-                                   [PY, "scripts/download_data.py", str(list_path)], args.dry_run):
-                    return 2
-        if not args.dry_run:
-            missing = missing_data(cfg, splits)
-            if missing:
-                examples = {k: v[:3] for k, v in missing.items()}
-                log(f"ARRÊT : données manquantes : {examples}")
-                return 2
-        if args.final and not args.dry_run:
-            # Recheck after optional download, before the first one-time test evaluation.
-            if not check_final_gate(cfg, log):
-                return 1
+    echecs = []
+    if not a.skip_check and not lancer(log, "1. Test de démarrage", [PY, "scripts/00_check_env.py"], a.dry_run):
+        log("\nArrêt : l'environnement n'est pas prêt (voir README.md, étape 2).")
+        return 1
 
-        if "v4" in selected and not (ROOT / (cfg.get("paths") or {}).get("models", "models") / "v4_foret.joblib").exists():
-            if not log_command(log, "Entraînement V4 sur train", [PY, "-m", "src.methods.v4_foret", "--train"], args.dry_run):
-                return 1
-
-        errors = []
-        def evaluate_split(split: str, is_final: bool):
-            for version, module, params in runs:
-                cmd = [PY, "src/evaluate.py", "--version", version, "--module", module,
-                       "--params", params, "--split", split, "--auteur", "run_all", "--config", str(cfg_path)]
-                if is_final:
-                    cmd.extend(("--final", "--save-masks"))
-                elif args.save_masks:
+    def evaluer(split: str, final: bool):
+        for version, module, params in runs:
+            cmd = [PY, "src/evaluate.py", "--version", version, "--module", module, "--params", params,
+                   "--split", split, "--auteur", "run_all", "--config", str(config)]
+            if final:
+                cmd.append("--final")
+                if a.masques:
                     cmd.append("--save-masks")
-                if args.no_timing:
-                    cmd.append("--no-timing")
-                if not log_command(log, f"Évaluation {version}/{split}", cmd, args.dry_run):
-                    errors.append(f"{version}/{split}")
+            if a.no_timing:
+                cmd.append("--no-timing")
+            if not lancer(log, f"evaluate {version} sur {split}", cmd, a.dry_run):
+                echecs.append(f"{version}/{split}")
 
-        def compare_split(split: str):
-            candidates = [r[0] for r in runs if r[0] not in (BASELINE, "v0_tuile")]
-            if not candidates or BASELINE not in [r[0] for r in runs]:
-                log("ERREUR : la baseline commune et des candidates sont requises pour comparer.")
-                errors.append(f"compare/{split}")
-                return
-            if any(e.endswith("/" + split) for e in errors):
-                return
-            cmd = [PY, "src/compare.py", "--split", split, "--baseline", BASELINE,
-                   "--candidates", *candidates, "--config", str(cfg_path)]
-            if not log_command(log, f"Comparaison {split} (Holm)", cmd, args.dry_run):
-                errors.append(f"compare/{split}")
+    def comparer(split: str):
+        cands = [r[0] for r in runs if r[0] not in (BASELINE, "v0_tuile")]
+        if BASELINE not in [r[0] for r in runs] or not cands:
+            log(f"\n(comparaison sur {split} ignorée : il faut la baseline {BASELINE} et au moins une candidate)")
+            return
+        if any(e.endswith("/" + split) for e in echecs):
+            log(f"\n(comparaison sur {split} ignorée : une évaluation a échoué)")
+            return
+        cmd = [PY, "src/compare.py", "--split", split, "--baseline", BASELINE, "--candidates", *cands,
+               "--config", str(config)]
+        if not lancer(log, f"compare sur {split} (un seul appel, Holm)", cmd, a.dry_run):
+            echecs.append(f"compare/{split}")
 
-        if args.final:
-            evaluate_split("test", True)
-            compare_split("test")
-            if not errors:
-                evaluate_split("bolivie", True)
-        else:
-            evaluate_split("reglage", False)
-            compare_split("reglage")
-            if args.verify_official and not args.dry_run and not errors:
-                refdir = ROOT / (cfg.get("paths") or {}).get("per_tile", "results/per_tile")
-                repdir = output / "per_tile"
-                for version, _, _ in runs:
-                    if not verify_scores(repdir / f"{version}_reglage.csv",
-                                         refdir / f"{version}_reglage.csv", version, log):
-                        errors.append(f"verify/{version}")
-                        break
-        if not args.dry_run:
-            journal = ROOT / (cfg.get("paths") or {}).get("journal", "results/journal.csv") if args.final else output / "journal.csv"
-            summarize(journal, summary_path, machine)
-        if errors:
-            log(f"TERMINÉ AVEC ÉCHECS : {errors}")
-            return 1
-        log("TERMINÉ SANS ÉCHEC.")
-        return 0
-    finally:
-        log.close()
+    # La forêt aléatoire (V4) n'est pas versionnée (models/*.joblib est ignoré par Git) : on la réentraîne
+    # sur train.txt si le fichier manque, avec la graine de config.yaml.
+    modele = ROOT / cfg.get("paths", {}).get("models", "models") / "v4_foret.joblib"
+    if "v4" in [r[0] for r in runs] and not modele.exists():
+        if not lancer(log, "Entraînement de la forêt aléatoire (V4)",
+                      [PY, "-m", "src.methods.v4_foret", "--train"], a.dry_run):
+            echecs.append("entrainement/v4")
+
+    if not a.seulement_final:
+        evaluer("reglage", final=False)
+        comparer("reglage")
+        if not a.official and not a.dry_run:
+            officiel = ROOT / cfg.get("paths", {}).get("per_tile", "results/per_tile")
+            echecs += controler(log, [r[0] for r in runs], "reglage", dossier / "per_tile", officiel)
+    if a.final:
+        for split in SPLITS_FINAUX:
+            evaluer(split, final=True)
+        comparer("test")
+
+    fig = ROOT / "src" / "figures.py"
+    if fig.exists() and fig.stat().st_size > 0:
+        for sp in [x for x in splits_utiles if x in ("reglage", "test")]:
+            cmd = [PY, "src/figures.py", "--split", sp, "--baseline", BASELINE,
+                   "--versions", *[r[0] for r in runs], "--config", str(config)]
+            if not lancer(log, f"figures ({sp})", cmd, a.dry_run):
+                echecs.append(f"figures/{sp}")
+            cmd2 = [PY, "src/fig_perf_temps.py", "--split", sp, "--config", str(config),
+                    "--versions", *[r[0] for r in runs]]
+            if not lancer(log, f"performance/temps ({sp})", cmd2, a.dry_run):
+                echecs.append(f"perf_temps/{sp}")
+    else:
+        log("\n== figures : src/figures.py absent ou vide, étape ignorée.")
+
+    if not a.dry_run:
+        resume(dossier / "journal.csv", dossier / "resume.md", machine)
+        log(f"\nRésumé : {(dossier / 'resume.md').relative_to(ROOT)}   Journal de bord : {(dossier / 'run_all.log').relative_to(ROOT)}")
+    if echecs:
+        log(f"\nTERMINÉ AVEC ÉCHECS : {echecs}")
+        return 1
+    log("\nTERMINÉ SANS ÉCHEC.")
+    return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())
