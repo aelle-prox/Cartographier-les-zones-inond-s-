@@ -109,7 +109,7 @@ La méthode utilisant un seuil commun obtient un IoU moyen de 0,505, contre 0,29
 
 Concernant l'estimation des superficies en eau, la méthode d'Otsu par tuile présente un biais positif de 509,48 ha, ce qui traduit une surestimation globale. Avec le seuil commun, ce biais diminue à 62,46 ha. L'erreur absolue moyenne de superficie diminue également, passant de 525,61 ha à 83,77 ha.
 
-Enfin, le seuil commun présente un temps médian de 2,118 ms par tuile, contre 6,825 ms pour Otsu par tuile. Il est environ 3,22 fois plus rapide dans l'environnement de calcul utilisé.
+Enfin, les deux variantes ont un coût du même ordre, de quelques millisecondes par tuile (6,825 ms pour Otsu par tuile et 2,118 ms pour le seuil commun sur la machine de C). Cet écart n'est pas interprétable : les mesures disponibles viennent de machines et de sessions différentes et ne s'accordent pas entre elles. Les temps seront remesurés pour toutes les versions dans une session unique sur la machine de référence.
 
 Sur les indicateurs mesurés, la variante à seuil commun constitue ainsi la meilleure des deux baselines expérimentées.
 
@@ -161,3 +161,9 @@ Les deux comparaisons appariées confirment les résultats descriptifs : sur le 
 Il faut toutefois distinguer les deux populations analysées : 83 tuiles pour les IoU appariés et 89 tuiles pour les erreurs de superficie. Les tuiles écartées de la comparaison IoU ne sont pas supprimées de la comparaison des superficies.
 
 Enfin, ces résultats ne mesurent pas une généralisation indépendante : le seuil commun a été calibré et évalué sur le même lot `reglage`. Une évaluation indépendante reste nécessaire.
+
+## 3.9. Premiers cas d'échec observés (lot de réglage)
+
+Avec le seuil commun, les huit tuiles à plus forte erreur de surface sont toutes en surestimation (biais positif de 250 à 922 ha), et cinq d'entre elles viennent du Pakistan. La plus marquée est Pakistan_210595 : aucune eau dans la référence, 922,07 ha prédits. Pakistan_43105 (2,28 ha réels pour 829,31 ha prédits) et Pakistan_336228 (aucune eau réelle, 279,12 ha prédits) suivent le même schéma. Pakistan_1027214 (207,12 ha réels, 973,53 ha prédits) et Pakistan_94095 (461,44 ha réels, 983,34 ha prédits) ont un IoU de 0,21 et 0,45.
+
+Sur les 12 tuiles sans eau, 9 reçoivent des pixels d'eau avec Otsu par tuile et 6 avec le seuil commun. La nature des pixels concernés (nuage, ombre, bâti, sol humide) n'est pas encore établie ; elle sera déterminée par inspection visuelle de ces tuiles lors de la typologie des échecs.
