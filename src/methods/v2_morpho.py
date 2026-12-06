@@ -1,7 +1,8 @@
-"""V2 : nettoyage morphologique appliqué au masque d'une méthode de base.
+"""V2 : nettoyage morphologique du masque de la baseline (NDWI + seuil commun).
 
-Testé seul : la base est la baseline v0 (NDWI + seuil commun).
-Testé en cumul : la base est la version précédente (voir v5_cumul.py).
+Lancement : python src/evaluate.py --version v2 --split reglage --params '{"seuil": <seuil NDWI>}'
+Pour tester d'autres réglages (sur reglage uniquement) :
+    --params '{"seuil": -0.11, "rayon_ouverture": 1, "taille_min_objet": 20}'
 """
 from __future__ import annotations
 
@@ -18,20 +19,13 @@ HYPOTHESE = (
 )
 
 
-def fabriquer_segment_morpho(segment_base, params=None):
-    """Renvoie segment(tile) = nettoyage morphologique du masque de `segment_base`."""
-    def segment(tile: dict) -> np.ndarray:
-        masque = nettoyer_masque(segment_base(tile) > 0, pixels_valides(tile), params)
-        return masque.astype(np.uint8)
-    return segment
+def segment(tile, seuil=None, **params):
+    """Interface commune : baseline v0 (NDWI + seuil commun), puis nettoyage morphologique.
 
-
-_cache = {}
-
-
-def segment(tile: dict) -> np.ndarray:
-    """Interface commune : baseline v0 (NDWI + seuil commun) puis nettoyage morphologique."""
-    if "f" not in _cache:
-        base = v0.fabriquer_segment_seuil(charger_seuil("ndwi"))
-        _cache["f"] = fabriquer_segment_morpho(base)
-    return _cache["f"](tile)
+    seuil  : seuil commun du NDWI ; par défaut, celui de C (results/seuil_commun_v0.json).
+    params : rayon_ouverture, taille_min_objet, taille_min_trou (voir chaine_d.PARAMS_DEFAUT).
+    """
+    t = charger_seuil("ndwi") if seuil is None else float(seuil)
+    masque = v0.segment(tile, seuil=t)
+    propre = nettoyer_masque(masque > 0, pixels_valides(tile), params)
+    return propre.astype(np.uint8)

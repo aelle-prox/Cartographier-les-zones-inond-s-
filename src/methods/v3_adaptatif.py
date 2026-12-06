@@ -9,10 +9,14 @@ Deux définitions possibles (le groupe en choisit une et l'écrit dans PROTOCOLE
 
 Testé seul : indice NDWI, comme la baseline (seul le seuil change).
 Testé en cumul : indice MNDWI (voir v5_cumul.py).
+
+Lancement :
+    python src/evaluate.py --version v3_tuile --module v3 --split reglage --params '{"mode": "tuile", "seuil": <seuil NDWI>}'
+    python src/evaluate.py --version v3_local --module v3 --split reglage --params '{"mode": "local", "seuil": <seuil NDWI>}'
 """
 from __future__ import annotations
 
-from src.methods.chaine_d import fabriquer_segment
+from src.methods.chaine_d import segment_chaine
 
 HYPOTHESES = {
     "tuile": (
@@ -26,14 +30,16 @@ HYPOTHESES = {
     ),
 }
 
-# Interface commune : tuile -> masque 0/1 (mode "tuile" par défaut, NDWI, seuil commun de C).
-segment = fabriquer_segment("ndwi", seuil="tuile", morpho=False)
 
+def segment(tile, mode="tuile", indice="ndwi", seuil=None, **params):
+    """Interface commune : tuile (dict ou bandes) -> masque 0/1.
 
-def fabriquer_segment_adaptatif(mode: str = "tuile", indice: str = "ndwi",
-                                seuil_commun: float | None = None, params=None):
-    """Renvoie segment(tile) pour le mode ("tuile" ou "local") et l'indice demandés."""
+    mode   : "tuile" ou "local".
+    indice : "ndwi" (défaut, test seul) ou "mndwi" (cumul).
+    seuil  : seuil commun de l'indice (ancrage) ; par défaut, lu dans results/.
+    params : marge_seuil, eta_min, fenetre_locale, offset_local (voir chaine_d.PARAMS_DEFAUT).
+    """
     if mode not in ("tuile", "local"):
         raise ValueError("mode doit valoir 'tuile' ou 'local', reçu : %r" % mode)
-    return fabriquer_segment(indice, seuil=mode, morpho=False,
-                             seuil_commun=seuil_commun, params=params)
+    return segment_chaine(tile, indice=indice, mode=mode, morpho=False,
+                          seuil=seuil, **params)

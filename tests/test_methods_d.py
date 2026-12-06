@@ -8,6 +8,8 @@ ou, avec pytest :
 
 Les tuiles de test ont le même format que celles de io_tiles.charger_tuile :
 {"id", "bands" (13, H, W) en réflectance, "truth" (H, W) avec -1 = sans donnée}.
+Les méthodes sont appelées comme le fait src/evaluate.py : segment(bands, **params),
+sans la vérité terrain.
 """
 import sys
 from pathlib import Path
@@ -17,13 +19,14 @@ import numpy as np
 RACINE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RACINE))
 
-from src import metrics  # noqa: E402
+from src import evaluate, metrics  # noqa: E402
 from src.io_tiles import BANDES  # noqa: E402
 from src.methods import chaine_d, v0_ndwi_otsu as v0  # noqa: E402
 from src.methods import v1_mndwi, v2_morpho, v3_adaptatif, v5_cumul  # noqa: E402
 
 SEUIL_NDWI = -0.11   # ordre de grandeur du seuil commun de la baseline
 SEUIL_MNDWI = 0.0
+AIRE_PIXEL_HA = 0.0098  # aire de pixel d'une tuile type ; metrics.evaluate_tile l'exige (data/aires_pixel.csv)
 
 
 def creer_tuile(taille=128, graine=0, avec_eau=True, bruit_isole=True):
@@ -54,18 +57,14 @@ def creer_tuile(taille=128, graine=0, avec_eau=True, bruit_isole=True):
     return {"id": "synthetique", "bands": bands, "truth": truth}
 
 
-def sans_verite(tile):
-    """Copie de la tuile sans la vérité : une méthode ne doit pas en avoir besoin."""
-    return {"id": tile["id"], "bands": tile["bands"]}
-
-
-def segments_a_tester():
+def appels():
+    """Les cinq versions, appelées avec des bandes et des paramètres, comme evaluate.py."""
     return {
-        "v1": v1_mndwi.fabriquer_segment_seuil(SEUIL_MNDWI),
-        "v2": v2_morpho.fabriquer_segment_morpho(v0.fabriquer_segment_seuil(SEUIL_NDWI)),
-        "v3_tuile": v3_adaptatif.fabriquer_segment_adaptatif("tuile", "ndwi", SEUIL_NDWI),
-        "v3_local": v3_adaptatif.fabriquer_segment_adaptatif("local", "ndwi", SEUIL_NDWI),
-        "v5": v5_cumul.fabriquer_segment_cumul(seuil_commun=SEUIL_MNDWI),
+        "v1": lambda b: v1_mndwi.segment(b, seuil=SEUIL_MNDWI),
+        "v2": lambda b: v2_morpho.segment(b, seuil=SEUIL_NDWI),
+        "v3_tuile": lambda b: v3_adaptatif.segment(b, mode="tuile", indice="ndwi", seuil=SEUIL_NDWI),
+        "v3_local": lambda b: v3_adaptatif.segment(b, mode="local", indice="ndwi", seuil=SEUIL_NDWI),
+        "v5": lambda b: v5_cumul.segment(b, seuil=SEUIL_MNDWI),
     }
 
 
@@ -76,33 +75,42 @@ def test_indice_identique_a_la_baseline():
 
 
 def test_interface_format_et_scores():
-    """Chaque version renvoie un masque uint8 0/1, sans utiliser la vérité, compatible avec metrics.py."""
+    """Chaque version, appelée avec les bandes seules, renvoie un masque uint8 0/1 compatible avec metrics.py."""
     tile = creer_tuile()
-    for nom, segment in segments_a_tester().items():
-        masque = segment(sans_verite(tile))
+    for nom, appel in appels().items():
+        masque = appel(tile["bands"])
         assert masque.dtype == np.uint8 and masque.shape == tile["truth"].shape, nom
         assert set(np.unique(masque)) <= {0, 1}, nom
-        resultat = metrics.evaluate_tile(masque, tile["truth"])
+        assert np.array_equal(masque, appel(tile)), nom + " : tuile et bandes doivent donner le même masque"
+        resultat = metrics.evaluate_tile(masque, tile["truth"], pixel_area_ha=AIRE_PIXEL_HA)
         print("%-9s IoU = %.3f" % (nom, resultat["iou"]))
         assert resultat["iou"] > 0.9, nom
 
 
+def test_chargement_par_evaluate():
+    """evaluate.py retrouve la fonction segment de chaque version (par préfixe de nom de fichier)."""
+    dossier = RACINE / "src" / "methods"
+    for module in ("v1", "v2", "v3", "v5"):
+        assert callable(evaluate.load_method(module, dossier)), module
+
+
 def test_morphologie_retire_le_bruit():
     tile = creer_tuile()
-    base = v0.fabriquer_segment_seuil(SEUIL_NDWI)
-    propre = v2_morpho.fabriquer_segment_morpho(base)
-    iou_base = metrics.evaluate_tile(base(tile), tile["truth"])["iou"]
-    iou_propre = metrics.evaluate_tile(propre(tile), tile["truth"])["iou"]
-    assert propre(tile).sum() < base(tile).sum()
+    base = v0.segment(tile["bands"], seuil=SEUIL_NDWI)
+    propre = v2_morpho.segment(tile["bands"], seuil=SEUIL_NDWI)
+    iou_base = metrics.evaluate_tile(base, tile["truth"], pixel_area_ha=AIRE_PIXEL_HA)["iou"]
+    iou_propre = metrics.evaluate_tile(propre, tile["truth"], pixel_area_ha=AIRE_PIXEL_HA)["iou"]
+    assert propre.sum() < base.sum()
     assert iou_propre >= iou_base
 
 
 def test_morphologie_equivaut_a_la_chaine():
     """Nettoyage appliqué à v0 = chaîne (NDWI, seuil commun, morpho) : même résultat."""
     tile = creer_tuile()
-    via_v0 = v2_morpho.fabriquer_segment_morpho(v0.fabriquer_segment_seuil(SEUIL_NDWI))(tile)
-    via_chaine = chaine_d.fabriquer_segment("ndwi", "commun", True, SEUIL_NDWI)(tile)
-    assert np.array_equal(via_v0, via_chaine)
+    via_v2 = v2_morpho.segment(tile["bands"], seuil=SEUIL_NDWI)
+    via_chaine = chaine_d.segment_chaine(tile["bands"], indice="ndwi", mode="commun",
+                                         morpho=True, seuil=SEUIL_NDWI)
+    assert np.array_equal(via_v2, via_chaine)
 
 
 def test_comblement_des_trous_et_suppression_des_objets():
@@ -117,14 +125,14 @@ def test_comblement_des_trous_et_suppression_des_objets():
 def test_tuile_sans_eau_pas_de_fausse_alerte():
     """Sur une tuile sans eau, le seuil adaptatif retombe sur le seuil commun (pas de fausse eau)."""
     tile = creer_tuile(avec_eau=False, bruit_isole=False)
-    assert not v3_adaptatif.fabriquer_segment_adaptatif("tuile", "ndwi", SEUIL_NDWI)(tile).any()
-    assert not v3_adaptatif.fabriquer_segment_adaptatif("local", "ndwi", SEUIL_NDWI)(tile).any()
+    for mode in ("tuile", "local"):
+        assert not v3_adaptatif.segment(tile["bands"], mode=mode, seuil=SEUIL_NDWI).any(), mode
 
 
 def test_tuile_sans_pixel_exploitable():
-    vide = {"id": "vide", "bands": np.zeros((13, 32, 32), dtype=np.float32)}
-    for nom, segment in segments_a_tester().items():
-        assert not segment(vide).any(), nom
+    vide = np.zeros((13, 32, 32), dtype=np.float32)
+    for nom, appel in appels().items():
+        assert not appel(vide).any(), nom
 
 
 def test_seuil_absent_message_clair():
@@ -132,10 +140,10 @@ def test_seuil_absent_message_clair():
     chaine_d.FICHIER_SEUILS_D = RACINE / "results" / "inexistant_test.json"
     chaine_d.charger_seuil.cache_clear()
     try:
-        chaine_d.charger_seuil("mndwi")
+        v1_mndwi.segment(creer_tuile()["bands"])
         assert False, "FileNotFoundError attendue"
     except FileNotFoundError as erreur:
-        assert "run_d.py" in str(erreur)
+        assert "lancer_d.py" in str(erreur)
     finally:
         chaine_d.FICHIER_SEUILS_D = ancien
         chaine_d.charger_seuil.cache_clear()
@@ -157,16 +165,20 @@ def test_reglage_du_seuil_commun():
 
 
 def test_parametre_inconnu_refuse():
-    try:
-        chaine_d.fusionner_params({"rayon": 3})
-        assert False, "KeyError attendue"
-    except KeyError:
-        pass
+    tile = creer_tuile()
+    for appel in (lambda: chaine_d.fusionner_params({"rayon": 3}),
+                  lambda: v2_morpho.segment(tile["bands"], seuil=SEUIL_NDWI, rayon=3)):
+        try:
+            appel()
+            assert False, "KeyError attendue"
+        except KeyError:
+            pass
 
 
 if __name__ == "__main__":
     test_indice_identique_a_la_baseline()
     test_interface_format_et_scores()
+    test_chargement_par_evaluate()
     test_morphologie_retire_le_bruit()
     test_morphologie_equivaut_a_la_chaine()
     test_comblement_des_trous_et_suppression_des_objets()

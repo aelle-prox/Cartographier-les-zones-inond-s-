@@ -1,6 +1,6 @@
 # Section D : Améliorations de la baseline par traitement d'image
 
-Auteur : D. Cyrielle Mene 
+Auteur : D. Statut : brouillon (jour 3).
 Les résultats chiffrés des versions de D sont marqués `[à compléter]` : ils ne seront inscrits qu'après l'évaluation sur le lot de réglage, depuis `results/journal.csv`. Les chiffres de la baseline sont ceux de `handoff/J2_C.md`.
 
 ## 1. Question posée
@@ -16,7 +16,7 @@ Une version cumulée, v5, regroupe les modifications retenues.
 ## 2. Point de départ : la baseline (travail de C)
 
 - NDWI = (B3 − B8) / (B3 + B8), seuil commun de −0,11 réglé sur le lot de réglage (89 tuiles).
-- Sur le lot de réglage : IoU moyen 0,505, IoU médian 0,589, 1,3 ms par tuile. Le seuil d'Otsu calculé tuile par tuile donne un IoU moyen de 0,295 : il surestime l'eau sur les tuiles qui en contiennent peu. C'est pourquoi le seuil commun est la référence de D.
+- Sur le lot de réglage (journal, version `v0_commun`) : IoU moyen 0,505, IoU médian 0,589, erreur de surface absolue médiane de 12,9 ha, 4,7 ms par tuile (temps mesuré avec `evaluate.py`, hors machine de référence). Le seuil d'Otsu calculé tuile par tuile donne un IoU moyen de 0,295 : il surestime l'eau sur les tuiles qui en contiennent peu. C'est pourquoi le seuil commun est la référence de D.
 - Le seuil optimal par tuile a pour médiane −0,10 (quartiles −0,14 et −0,05). Avec un seuil choisi tuile par tuile grâce à la vérité (oracle), le gain possible reste d'environ 0,06 d'IoU : c'est un plafond optimiste pour tout seuil adaptatif.
 - Les scores varient fortement selon le pays (IoU médian de 0,83 au Ghana, mais proche de 0 au Pakistan et en Somalie), cause non établie.
 
@@ -49,7 +49,7 @@ Testé seul, v3 utilise le NDWI (seul le seuil change). Choix final entre « tui
 
 ### 3.4 v5 : cumul
 
-Chaîne indice, puis seuil, puis nettoyage, avec uniquement les modifications qui passent le critère de conservation. Les options se changent sans modifier le code (`--option` de `scripts/run_d.py`).
+Chaîne indice, puis seuil, puis nettoyage, avec uniquement les modifications qui passent le critère de conservation. Les options se changent sans modifier le code (`--option` de `scripts/lancer_d.py`).
 
 ### 3.5 Paramètres de départ
 
@@ -72,12 +72,13 @@ Ce sont des points de départ. Toute modification se fait sur le lot de réglage
 - Critère de conservation (`PROTOCOLE.md`, section 9) : gain d'au moins 0,02 et p-valeur corrigée inférieure à 0,05. Ces seuils sont un choix du groupe, pas une valeur issue de la littérature.
 - L'erreur de surface est comparée en plus de l'IoU, pour que les fausses alertes sur les tuiles sans eau restent visibles.
 - Temps de calcul : médiane de plusieurs répétitions, chargement des fichiers exclu, sur la machine de référence.
+- Outils : chaque version est évaluée avec `src/evaluate.py` (une version sur un split, ligne ajoutée au journal), puis toutes les candidates sont comparées à la baseline officielle `v0_commun` avec `src/compare.py`, en un seul appel (une seule famille de Holm, avec la forêt de E). `scripts/lancer_d.py` enchaîne ces appels pour les versions de D.
 
 ## 5. Résultats sur le lot de réglage `[à compléter]`
 
-| Version | IoU moyen | IoU médian | Dice moyen | Biais (ha) | Temps (ms/tuile) |
+| Version | IoU moyen | IoU médian | Dice moyen | Biais médian (ha) | Temps (ms/tuile) |
 |---|---|---|---|---|---|
-| v0 seuil commun | 0,505 | 0,589 | [à compléter] | +71 | 1,3 |
+| v0_commun (baseline) | 0,505 | 0,589 | 0,601 | +1,1 | 4,7 |
 | v1 MNDWI | [..] | [..] | [..] | [..] | [..] |
 | v2 morphologie | [..] | [..] | [..] | [..] | [..] |
 | v3 adaptatif (tuile) | [..] | [..] | [..] | [..] | [..] |
@@ -101,7 +102,7 @@ Typologie à remplir avec un exemple visuel par catégorie : nuages, ombres, bâ
 3. Le plafond d'un seuil adaptatif est d'environ 0,06 d'IoU (oracle de C) : un gain faible est attendu et ne signale pas un défaut de la méthode.
 4. Plus on essaie de réglages, plus le risque de gain dû au hasard augmente : les paramètres sont réglés en nombre limité et les versions sont comparées avec la correction de Holm.
 5. Les images n'ont pas de masque de nuages ; nuages et ombres sont des causes d'échec probables.
-6. Surfaces : `scripts/run_d.py` utilise pour l'instant 0,01 ha par pixel, comme `run_v0.py`, alors que `PROTOCOLE.md` (section 9) prévoit l'aire par tuile (`data/aires_pixel.csv`). À aligner avec B avant les chiffres finaux.
+6. Surfaces : l'aire du pixel est lue tuile par tuile dans `data/aires_pixel.csv` (`PROTOCOLE.md`, section 9). La baseline a été réévaluée avec `evaluate.py` (versions `v0` et `v0_commun`) : les comparaisons se font sur `results/per_tile/`, et non sur les premières lignes du journal écrites par `run_v0.py`, qui résument l'erreur de surface par la moyenne.
 7. Le temps de calcul est mesuré sur une seule machine de référence ; il ne se compare pas d'une machine à l'autre.
 
 ## 8. Pour que le groupe travaille avec le même code
@@ -112,9 +113,11 @@ Typologie à remplir avec un exemple visuel par catégorie : nuages, ombres, bâ
 
 ```
 python tests/test_methods_d.py
-python scripts/run_d.py --version all --split reglage
-python scripts/run_d.py --comparer --split reglage
+python scripts/lancer_d.py --split reglage --regler     # règle le seuil MNDWI, évalue v1 à v5, compare (jour 3, exploratoire)
+python src/compare.py --split reglage --baseline v0_commun --candidates v1 v2 v3_tuile v3_local v5 v4   # décision officielle (jour 4)
 ```
+
+- La baseline à indiquer est `v0_commun` (seuil commun). La version `v0` est l'Otsu par tuile, qui n'est qu'une référence descriptive.
 
 ## 9. Références
 
@@ -124,3 +127,5 @@ Références complètes à vérifier avant la version finale :
 - Xu (2006), indice MNDWI.
 - Otsu (1979), méthode de seuillage.
 - Bonafilia et al. (2020), jeu de données Sen1Floods11.
+
+Déclaration de l'usage d'outils d'IA : à renseigner selon les règles du cours (`PROTOCOLE.md`, section 10, point 8).

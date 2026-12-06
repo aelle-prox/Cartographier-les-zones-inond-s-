@@ -2,10 +2,12 @@
 Briques communes aux méthodes du membre D :
 v1 (MNDWI), v2 (morphologie), v3 (seuil adaptatif) et v5 (cumul).
 
-Interface du dépôt (la même que v0_ndwi_otsu.py) :
-    segment(tile) -> masque uint8 de forme (H, W), 1 = eau, 0 = pas d'eau
-    tile = {"id", "bands", "truth"} ; tile["bands"] est un tableau (13, H, W)
-    de réflectances float32 (valeurs / 10000), lu par src/io_tiles.py.
+Interface du dépôt (celle de src/evaluate.py et des autres méthodes) :
+    segment(tile, **params) -> masque uint8 de forme (H, W), 1 = eau, 0 = pas d'eau
+    tile est soit le dictionnaire de io_tiles.charger_tuile ({"id", "bands", "truth"}),
+    soit directement le tableau de bandes (13, H, W) de réflectances float32
+    (valeurs / 10000) : evaluate.py ne transmet que les bandes.
+    Les paramètres arrivent par --params '{"seuil": ...}' de evaluate.py.
 
 Règles respectées (PROTOCOLE.md)
 --------------------------------
@@ -33,13 +35,13 @@ from src.metrics import NODATA_VALUE
 
 # Seuil commun du NDWI : écrit par scripts/run_v0.py (membre C).
 FICHIER_SEUIL_NDWI = RACINE / "results" / "seuil_commun_v0.json"
-# Seuil commun du MNDWI : écrit par scripts/run_d.py (membre D).
+# Seuil commun du MNDWI : écrit par scripts/lancer_d.py --regler (membre D).
 FICHIER_SEUILS_D = RACINE / "results" / "seuils_d.json"
 
 GRILLE_PAR_DEFAUT = np.linspace(-0.5, 0.5, 101)  # même grille que la baseline (pas de 0,01)
 
 # Paramètres de départ. Ils se règlent UNIQUEMENT sur le lot de réglage
-# (option --param de scripts/run_d.py). Toute valeur retenue est reportée dans
+# (option --param de scripts/lancer_d.py). Toute valeur retenue est reportée dans
 # config.yaml et dans la colonne « parametres » du journal.
 PARAMS_DEFAUT = {
     # Seuil adaptatif (v3) : le seuil de chaque tuile reste proche du seuil commun
@@ -52,6 +54,11 @@ PARAMS_DEFAUT = {
     "taille_min_objet": 10,   # composantes d'eau plus petites que cela (en px) supprimées
     "taille_min_trou": 10,    # trous d'eau plus petits que cela (en px) comblés
 }
+
+
+def bandes_de(tile) -> np.ndarray:
+    """Accepte le dictionnaire d'une tuile ou directement le tableau de bandes (13, H, W)."""
+    return tile["bands"] if isinstance(tile, dict) else tile
 
 
 def fusionner_params(params: dict | None) -> dict:
@@ -67,7 +74,7 @@ def fusionner_params(params: dict | None) -> dict:
 # --------------------------------------------------------------------------
 # 1. Indices spectraux
 # --------------------------------------------------------------------------
-def calculer_indice(tile: dict, nom: str) -> np.ndarray:
+def calculer_indice(tile, nom: str) -> np.ndarray:
     """
     Indice d'eau de la tuile : (Vert - X) / (Vert + X), NaN là où Vert + X <= 0.
 
@@ -79,17 +86,18 @@ def calculer_indice(tile: dict, nom: str) -> np.ndarray:
     """
     if nom not in ("ndwi", "mndwi"):
         raise ValueError("Indice inconnu : %r (attendu 'ndwi' ou 'mndwi')" % nom)
-    vert = tile["bands"][BANDES["vert"]]
-    autre = tile["bands"][BANDES["nir"] if nom == "ndwi" else BANDES["swir"]]
+    bandes = bandes_de(tile)
+    vert = bandes[BANDES["vert"]]
+    autre = bandes[BANDES["nir"] if nom == "ndwi" else BANDES["swir"]]
     somme = vert + autre
     indice = np.full(vert.shape, np.nan, dtype=np.float32)
     np.divide(vert - autre, somme, out=indice, where=somme > 0)
     return indice
 
 
-def pixels_valides(tile: dict) -> np.ndarray:
+def pixels_valides(tile) -> np.ndarray:
     """Pixels où NDWI et MNDWI sont tous deux définis (sert au nettoyage morphologique)."""
-    b = tile["bands"]
+    b = bandes_de(tile)
     vert = b[BANDES["vert"]]
     return ((vert + b[BANDES["nir"]]) > 0) & ((vert + b[BANDES["swir"]]) > 0)
 
@@ -102,10 +110,10 @@ def charger_seuil(indice: str) -> float:
     """Lit le seuil commun déjà réglé d'un indice (NDWI : fichier de C ; MNDWI : fichier de D)."""
     if indice == "ndwi":
         chemin = FICHIER_SEUIL_NDWI
-        aide = "lancer d'abord : python scripts/run_v0.py --split reglage"
+        aide = "lancer d'abord : python scripts/run_v0.py --split reglage (seuil de la baseline, membre C)"
     elif indice == "mndwi":
         chemin = FICHIER_SEUILS_D
-        aide = "lancer d'abord : python scripts/run_d.py --version v1 --split reglage"
+        aide = "lancer d'abord : python scripts/lancer_d.py --split reglage --regler"
     else:
         raise ValueError("Indice inconnu : %r" % indice)
     if not chemin.exists():
@@ -254,14 +262,14 @@ def nettoyer_masque(masque: np.ndarray, valide: np.ndarray, params: dict | None 
 # --------------------------------------------------------------------------
 # 5. Chaîne complète : indice -> seuil -> nettoyage
 # --------------------------------------------------------------------------
-def segmenter_chaine(tile: dict, seuil_commun: float, indice: str = "mndwi",
-                     seuil: str = "commun", morpho: bool = False,
+def segmenter_chaine(tile, seuil_commun: float, indice: str = "mndwi",
+                     mode: str = "commun", morpho: bool = False,
                      params: dict | None = None) -> np.ndarray:
     """
     Masque d'eau (uint8, 0/1) d'une tuile.
 
     indice       : "ndwi" ou "mndwi"
-    seuil        : "commun" = seuil fixe `seuil_commun` (comme la baseline)
+    mode         : "commun" = seuil fixe `seuil_commun` (comme la baseline)
                    "tuile"  = seuil adaptatif par tuile, ancré sur seuil_commun
                    "local"  = seuil adaptatif local, ancré sur seuil_commun
     morpho       : True pour appliquer le nettoyage morphologique à la fin
@@ -274,14 +282,14 @@ def segmenter_chaine(tile: dict, seuil_commun: float, indice: str = "mndwi",
     if not valide.any():  # tuile sans pixel exploitable
         return masque
 
-    if seuil == "commun":
+    if mode == "commun":
         t = seuil_commun
-    elif seuil == "tuile":
+    elif mode == "tuile":
         t = seuil_adaptatif_tuile(valeurs[valide], seuil_commun, p)
-    elif seuil == "local":
+    elif mode == "local":
         t = seuil_local(valeurs, valide, seuil_commun, p)
     else:
-        raise ValueError("Seuil inconnu : %r (commun, tuile ou local)" % seuil)
+        raise ValueError("Mode inconnu : %r (commun, tuile ou local)" % mode)
 
     with np.errstate(invalid="ignore"):
         eau = valeurs > t
@@ -292,20 +300,16 @@ def segmenter_chaine(tile: dict, seuil_commun: float, indice: str = "mndwi",
     return masque
 
 
-def fabriquer_segment(indice: str, seuil: str = "commun", morpho: bool = False,
-                      seuil_commun: float | None = None, params: dict | None = None):
+def segment_chaine(tile, indice: str = "mndwi", mode: str = "commun", morpho: bool = False,
+                   seuil: float | None = None, **params) -> np.ndarray:
     """
-    Renvoie une fonction segment(tile) -> masque 0/1 (interface commune du dépôt).
+    Point d'entrée commun des versions de D : tout se règle par paramètres, comme
+    evaluate.py les transmet (--params '{"seuil": 0.1, "mode": "tuile"}').
 
-    Si seuil_commun est None, le seuil réglé est lu dans les fichiers de résultats
-    au premier appel (et non à l'import, pour ne pas échouer si le fichier manque).
+    seuil : seuil commun de l'indice ; s'il est absent, il est lu dans les fichiers
+            de résultats (NDWI : fichier de C ; MNDWI : results/seuils_d.json).
+    params : paramètres de PARAMS_DEFAUT (une clé inconnue est refusée).
     """
-    cache = {"t0": seuil_commun}
-
-    def segment(tile: dict) -> np.ndarray:
-        if cache["t0"] is None:
-            cache["t0"] = charger_seuil(indice)
-        return segmenter_chaine(tile, cache["t0"], indice=indice, seuil=seuil,
-                                morpho=morpho, params=params)
-
-    return segment
+    seuil_commun = charger_seuil(indice) if seuil is None else float(seuil)
+    return segmenter_chaine(tile, seuil_commun, indice=indice, mode=mode,
+                            morpho=morpho, params=params)
