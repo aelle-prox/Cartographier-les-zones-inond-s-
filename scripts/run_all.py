@@ -13,7 +13,7 @@ vidé à chaque lancement : on rejoue sans toucher aux résultats officiels du g
 
 Étapes : 1. test de démarrage  2. evaluate.py par version sur le réglage  3. compare.py (un seul appel,
 correction de Holm)  4. avec --final : test et Bolivie, puis compare.py sur le test  5. figures
-(src/figures.py, ignorée tant qu'il est vide)  6. résumé results/run_all/resume.md.
+(src/figures.py et src/fig_perf_temps.py)  6. résumé results/run_all/resume.md.
 """
 from __future__ import annotations
 

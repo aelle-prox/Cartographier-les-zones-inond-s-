@@ -431,7 +431,7 @@ def check_split_allowed(split: str, version: str, *, protected, final: bool,
 # ---------------------------------------------------------------------------
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description="Évalue une version sur un split et alimente le journal.")
-    p.add_argument("--version", help="nom de la version (ex. v0, v1, v0_seuil_commun)")
+    p.add_argument("--version", help="nom de la version (ex. v0_commun, v0_tuile, v1)")
     p.add_argument("--split", default="reglage", help="reglage (défaut), train, test, bolivie ou autre nom de liste")
     p.add_argument("--module", help="module de méthode si différent de --version (variantes)")
     p.add_argument("--params", default="{}", help="paramètres JSON passés à segment(), ex. '{\"seuil\": 0.1}'")

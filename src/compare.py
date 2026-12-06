@@ -1,8 +1,8 @@
 """
 compare.py — Compare des versions candidates à la baseline, EN UN SEUL APPEL.
 
-    python src/compare.py --split reglage --baseline v0 --candidates v1 v2 v3 v4
-    python src/compare.py --split test --baseline v0 --candidates v1 v2 --min-gain 0.02
+    python src/compare.py --split reglage --baseline v0_commun --candidates v1 v2 v3 v4
+    python src/compare.py --split test --baseline v0_commun --candidates v1 v2 --min-gain 0.02
 
 Lit results/per_tile/<version>_<split>.csv (écrits par evaluate.py), puis applique :
   1. le critère de conservation sur l'IoU (src/stats.compare_versions) ;
