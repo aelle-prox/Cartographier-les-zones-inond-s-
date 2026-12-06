@@ -141,5 +141,14 @@ Limite : le seuil est réglé et évalué sur les mêmes tuiles de réglage. Le 
 
 - Le journal est append-only. Ses quatre premières lignes (version `V0`, auteur C) datent d'avant `evaluate.py` : leurs colonnes d'erreur de surface sont des **moyennes**, alors que les lignes produites par `evaluate.py` contiennent des **médianes**. Seules ces dernières servent aux comparaisons.
 - La ligne `v0` du journal correspond à `v0_tuile` ; elle est conservée sous son nom d'origine.
-- La ligne `v0_commun` du journal (commit `bb364a7-dirty`) a été produite avec du code non commité : elle sera remplacée par une ligne propre lors de la session de mesure du jour 5.
+- La ligne `v0_commun` du journal (commit `bb364a7-dirty`) a été produite avec du code non commité : elle n'a pas été remplacée : la passe officielle finale n'a produit que les lignes du test et de la Bolivie (commit propre). Les scores du réglage de cette ligne ont été revérifiés par le rejeu de `run_all.py` (scores identiques aux fichiers de `results/per_tile/`).
 - Les CSV par tuile de l'ancien format sont dans `results/archive_j2/`.
+
+## Décisions et écarts de fin de projet (06/12/2026)
+
+- **Gel.** Le tag `gel-v1` a été posé le 06/12/2026, puis déplacé deux fois avant toute évaluation du test (dépôt non propre au premier tag, puis mise à jour de `run_all.py`). Il est resté sur le commit `f996f1e` ensuite. Le test et la Bolivie ont été évalués une seule fois, après ce dernier placement.
+- **Décision.** La décision de gel et la passe finale ont été prises par une seule personne (A), les autres membres étant indisponibles. Il n'y a pas eu de validation collective.
+- **Machine de référence.** Tchactchouang remplace DESKTOP-AE7F9NB (injoignable). Colab a été écarté, car ses ressources varient d'une session à l'autre.
+- **Correctif après gel.** `run_all.py` force l'UTF-8 dans les sous-processus pour éviter un plantage d'affichage sur Windows. Ce correctif ne modifie ni les méthodes ni les paramètres.
+- **Lignes de D dans le journal.** Les cinq lignes du 06/12/2026 (v1, v2, v3_tuile, v3_local, v5) ont été régénérées avec `evaluate.py` (aire de pixel par tuile), avec le commit `b6a0734-dirty` (code non commité au moment du lancement). Elles remplacent dans les faits les chiffres obtenus sur Colab, qui ne sont pas versionnés.
+- **Journal.** Les anciennes lignes de C contiennent des moyennes pour les erreurs de surface, celles d'`evaluate.py` des médianes. Seules les secondes font référence.
