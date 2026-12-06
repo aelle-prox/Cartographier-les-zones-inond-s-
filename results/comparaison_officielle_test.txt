@@ -1,0 +1,25 @@
+﻿Split 'test' ÔÇö baseline v0_commun ÔÇö seuil de gain 0.02 ÔÇö alpha 0.05 ÔÇö 10000 tirages
+Famille de Holm : v1, v2, v3_tuile, v3_local, v5, v4 (6 comparaisons)
+Tuiles compar├®es : 84 ; ├®cart├®es (IoU ind├®fini dans au moins une s├®rie) : 6
+
+1) CRIT├êRE DE CONSERVATION (IoU, gain = m├®diane des diff├®rences par tuile)
+version          gain m├®dian             IC 95 %         p    p Holm  d├®cision
+v1                   -0.0166 [-0.0388 ; +0.0004]    0.1866    0.5598  rejeter
+v2                   +0.0000 [-0.0005 ; +0.0015]    0.9869    0.9869  rejeter
+v3_tuile             +0.0000 [+0.0000 ; +0.0000]    0.2343    0.5598  rejeter
+v3_local             -0.0379 [-0.0739 ; -0.0140]    0.0000    0.0000  rejeter
+v5                   -0.0175 [-0.0500 ; +0.0000]    0.1337    0.5349  rejeter
+v4                   +0.0603 [+0.0238 ; +0.0857]    0.0000    0.0000  GARDER
+
+2) GARDE-FOU : erreur de surface absolue (ha), TOUTES les tuiles (r├®duction > 0 = mieux)
+version          r├®d. m├®diane  r├®d. moyenne    p Holm  verdict
+v1                    -0.2097      +44.2646    1.0000  sans diff├®rence nette
+v2                    +0.0000       +0.7089    0.5700  sans diff├®rence nette
+v3_tuile              +0.0000       -3.8042    0.2813  sans diff├®rence nette
+v3_local             -14.7763      -30.3942    0.0001  d├®grad├®e
+v5                    -0.0137      +44.0191    1.0000  sans diff├®rence nette
+v4                    +1.8605      +60.2395    0.0010  am├®lior├®e
+
+ÔÜá 6 tuile(s) ├®cart├®e(s) de la comparaison d'IoU : regarder le garde-fou ci-dessus.
+
+Rappel : une d├®cision officielle exige TOUTES les candidates de la phase dans cet appel.

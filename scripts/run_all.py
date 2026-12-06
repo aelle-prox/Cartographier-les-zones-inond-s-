@@ -31,6 +31,7 @@ import csv
 import importlib.util
 import json
 import math
+import os
 import platform
 import shutil
 import subprocess
@@ -218,7 +219,8 @@ def lancer(log: Journal, titre: str, cmd: list[str], dry: bool) -> bool:
     if dry:
         return True
     t0 = time.perf_counter()
-    p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     sortie = (p.stdout or "") + (p.stderr or "")
     for ligne in sortie.rstrip().splitlines()[-25:]:
         log("   " + ligne)

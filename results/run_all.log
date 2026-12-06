@@ -1,0 +1,346 @@
+run_all.py - 2026-12-06 18:35 - Tchactchouang (Windows 11, Python 3.12.9)
+Sorties : results   Versions : ['v0_commun', 'v0_tuile', 'v1', 'v2', 'v3_tuile', 'v3_local', 'v5', 'v4']   Final : True
+
+== 1. Test de démarrage
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe scripts/00_check_env.py
+     [OK]   PROTOCOLE.md
+     [OK]   requirements.txt
+     [OK]   results/journal.csv
+   3b. Donn�es
+     [OK]   data/raw : 446 tuiles
+     [OK]   data/dev_sample : 10 tuiles
+   4. config.yaml
+     [OK]   lisible (8 cl�s de premier niveau)
+   5. Code d'�valuation (auto-tests)
+     [OK]   src/metrics.py : formules correctes sur l'exemple calcul� � la main
+     [OK]   src/stats.py : bootstrap, Wilcoxon, Holm et alignement corrects
+     [OK]   src/evaluate.py : �valuation, journal sans �crasement et splits prot�g�s corrects
+     [OK]   src/compare.py : comparaison des candidates en un seul appel correcte
+   5b. Aires de pixel par tuile (data/aires_pixel.csv)
+     [OK]   446 tuiles ; aire de 0.0076 � 0.0099 ha
+     [OK]   train.txt : toutes les tuiles ont une aire
+     [OK]   reglage.txt : toutes les tuiles ont une aire
+     [OK]   test.txt : toutes les tuiles ont une aire
+   6. Machine (� recopier dans la note de passation)
+        OS    : Windows 11
+        CPU   : Intel64 Family 6 Model 142 Stepping 12, GenuineIntel (8 coeurs logiques)
+        RAM   : 8.4 Go
+        Python: 3.12.9
+   
+   SUCC�S : environnement pr�t.
+   -> OK en 3.7 s
+
+== evaluate v0_commun sur test
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/evaluate.py --version v0_commun --module v0 --params {"seuil": -0.11} --split test --auteur run_all --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml --final --save-masks
+   Version v0_commun sur 'test' : 90 tuiles
+     �valuation : 20/90 tuiles
+     �valuation : 40/90 tuiles
+     �valuation : 60/90 tuiles
+     �valuation : 80/90 tuiles
+     �valuation : 90/90 tuiles
+     chronom�trage : r�p�tition 1/5
+     chronom�trage : r�p�tition 2/5
+     chronom�trage : r�p�tition 3/5
+     chronom�trage : r�p�tition 4/5
+     chronom�trage : r�p�tition 5/5
+   R�sultat : {'iou_moy': 0.5271, 'iou_mediane': 0.6043, 'iou_iqr': 0.5788, 'iou_globale': 0.6737, 'dice_moy': 0.6271, 'dice_mediane': 0.7533, 'err_surface_abs_ha': 19.1793, 'err_surface_rel_pct': 26.5988, 'biais_ha': 3.8946, 'temps_median_ms': 3.312}
+   �crit : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\per_tile\v0_commun_test.csv
+   Masques : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\masks\v0_commun_test
+   Ligne ajout�e � : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\journal.csv
+   -> OK en 47.4 s
+
+== evaluate v0_tuile sur test
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/evaluate.py --version v0_tuile --module v0 --params {} --split test --auteur run_all --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml --final --save-masks
+   Version v0_tuile sur 'test' : 90 tuiles
+     �valuation : 20/90 tuiles
+     �valuation : 40/90 tuiles
+     �valuation : 60/90 tuiles
+     �valuation : 80/90 tuiles
+     �valuation : 90/90 tuiles
+     chronom�trage : r�p�tition 1/5
+     chronom�trage : r�p�tition 2/5
+     chronom�trage : r�p�tition 3/5
+     chronom�trage : r�p�tition 4/5
+     chronom�trage : r�p�tition 5/5
+   R�sultat : {'iou_moy': 0.2743, 'iou_mediane': 0.0771, 'iou_iqr': 0.4465, 'iou_globale': 0.2903, 'dice_moy': 0.3343, 'dice_mediane': 0.1432, 'err_surface_abs_ha': 516.3798, 'err_surface_rel_pct': 837.1826, 'biais_ha': 514.4999, 'temps_median_ms': 9.535}
+   �crit : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\per_tile\v0_tuile_test.csv
+   Masques : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\masks\v0_tuile_test
+   Ligne ajout�e � : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\journal.csv
+   -> OK en 44.0 s
+
+== evaluate v1 sur test
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/evaluate.py --version v1 --module v1 --params {"seuil": 0.12} --split test --auteur run_all --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml --final --save-masks
+   Version v1 sur 'test' : 90 tuiles
+     �valuation : 20/90 tuiles
+     �valuation : 40/90 tuiles
+     �valuation : 60/90 tuiles
+     �valuation : 80/90 tuiles
+     �valuation : 90/90 tuiles
+     chronom�trage : r�p�tition 1/5
+     chronom�trage : r�p�tition 2/5
+     chronom�trage : r�p�tition 3/5
+     chronom�trage : r�p�tition 4/5
+     chronom�trage : r�p�tition 5/5
+   R�sultat : {'iou_moy': 0.5167, 'iou_mediane': 0.5546, 'iou_iqr': 0.521, 'iou_globale': 0.7674, 'dice_moy': 0.6156, 'dice_mediane': 0.7135, 'err_surface_abs_ha': 15.0269, 'err_surface_rel_pct': 24.7267, 'biais_ha': 0.0, 'temps_median_ms': 2.6742}
+   �crit : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\per_tile\v1_test.csv
+   Masques : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\masks\v1_test
+   Ligne ajout�e � : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\journal.csv
+   -> OK en 33.5 s
+
+== evaluate v2 sur test
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/evaluate.py --version v2 --module v2 --params {"seuil": -0.11} --split test --auteur run_all --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml --final --save-masks
+   Version v2 sur 'test' : 90 tuiles
+     �valuation : 20/90 tuiles
+     �valuation : 40/90 tuiles
+     �valuation : 60/90 tuiles
+     �valuation : 80/90 tuiles
+     �valuation : 90/90 tuiles
+     chronom�trage : r�p�tition 1/5
+     chronom�trage : r�p�tition 2/5
+     chronom�trage : r�p�tition 3/5
+     chronom�trage : r�p�tition 4/5
+     chronom�trage : r�p�tition 5/5
+   R�sultat : {'iou_moy': 0.5242, 'iou_mediane': 0.5833, 'iou_iqr': 0.5918, 'iou_globale': 0.6747, 'dice_moy': 0.6233, 'dice_mediane': 0.7368, 'err_surface_abs_ha': 18.4869, 'err_surface_rel_pct': 22.0486, 'biais_ha': 2.739, 'temps_median_ms': 14.105}
+   �crit : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\per_tile\v2_test.csv
+   Masques : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\masks\v2_test
+   Ligne ajout�e � : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\journal.csv
+   -> OK en 39.9 s
+
+== evaluate v3_tuile sur test
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/evaluate.py --version v3_tuile --module v3 --params {"mode": "tuile", "indice": "ndwi", "seuil": -0.11} --split test --auteur run_all --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml --final --save-masks
+   Version v3_tuile sur 'test' : 90 tuiles
+     �valuation : 20/90 tuiles
+     �valuation : 40/90 tuiles
+     �valuation : 60/90 tuiles
+     �valuation : 80/90 tuiles
+     �valuation : 90/90 tuiles
+     chronom�trage : r�p�tition 1/5
+     chronom�trage : r�p�tition 2/5
+     chronom�trage : r�p�tition 3/5
+     chronom�trage : r�p�tition 4/5
+     chronom�trage : r�p�tition 5/5
+   R�sultat : {'iou_moy': 0.5179, 'iou_mediane': 0.5893, 'iou_iqr': 0.587, 'iou_globale': 0.6676, 'dice_moy': 0.6187, 'dice_mediane': 0.7416, 'err_surface_abs_ha': 23.2667, 'err_surface_rel_pct': 29.0763, 'biais_ha': 5.189, 'temps_median_ms': 7.9695}
+   �crit : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\per_tile\v3_tuile_test.csv
+   Masques : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\masks\v3_tuile_test
+   Ligne ajout�e � : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\journal.csv
+   -> OK en 32.3 s
+
+== evaluate v3_local sur test
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/evaluate.py --version v3_local --module v3 --params {"mode": "local", "indice": "ndwi", "seuil": -0.11} --split test --auteur run_all --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml --final --save-masks
+   Version v3_local sur 'test' : 90 tuiles
+     �valuation : 20/90 tuiles
+     �valuation : 40/90 tuiles
+     �valuation : 60/90 tuiles
+     �valuation : 80/90 tuiles
+     �valuation : 90/90 tuiles
+     chronom�trage : r�p�tition 1/5
+     chronom�trage : r�p�tition 2/5
+     chronom�trage : r�p�tition 3/5
+     chronom�trage : r�p�tition 4/5
+     chronom�trage : r�p�tition 5/5
+   R�sultat : {'iou_moy': 0.4539, 'iou_mediane': 0.4299, 'iou_iqr': 0.5758, 'iou_globale': 0.6161, 'dice_moy': 0.5554, 'dice_mediane': 0.6012, 'err_surface_abs_ha': 42.669, 'err_surface_rel_pct': 58.8121, 'biais_ha': 28.9803, 'temps_median_ms': 9.1929}
+   �crit : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\per_tile\v3_local_test.csv
+   Masques : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\masks\v3_local_test
+   Ligne ajout�e � : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\journal.csv
+   -> OK en 33.5 s
+
+== evaluate v5 sur test
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/evaluate.py --version v5 --module v5 --params {"seuil": 0.12} --split test --auteur run_all --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml --final --save-masks
+   Version v5 sur 'test' : 90 tuiles
+     �valuation : 20/90 tuiles
+     �valuation : 40/90 tuiles
+     �valuation : 60/90 tuiles
+     �valuation : 80/90 tuiles
+     �valuation : 90/90 tuiles
+     chronom�trage : r�p�tition 1/5
+     chronom�trage : r�p�tition 2/5
+     chronom�trage : r�p�tition 3/5
+     chronom�trage : r�p�tition 4/5
+     chronom�trage : r�p�tition 5/5
+   R�sultat : {'iou_moy': 0.5124, 'iou_mediane': 0.5467, 'iou_iqr': 0.5313, 'iou_globale': 0.7653, 'dice_moy': 0.6107, 'dice_mediane': 0.707, 'err_surface_abs_ha': 13.7185, 'err_surface_rel_pct': 27.7612, 'biais_ha': -0.9246, 'temps_median_ms': 19.4382}
+   �crit : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\per_tile\v5_test.csv
+   Masques : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\masks\v5_test
+   Ligne ajout�e � : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\journal.csv
+   -> OK en 40.5 s
+
+== evaluate v4 sur test
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/evaluate.py --version v4 --module v4 --params {} --split test --auteur run_all --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml --final --save-masks
+   Version v4 sur 'test' : 90 tuiles
+     �valuation : 20/90 tuiles
+     �valuation : 40/90 tuiles
+     �valuation : 60/90 tuiles
+     �valuation : 80/90 tuiles
+     �valuation : 90/90 tuiles
+     chronom�trage : r�p�tition 1/5
+     chronom�trage : r�p�tition 2/5
+     chronom�trage : r�p�tition 3/5
+     chronom�trage : r�p�tition 4/5
+     chronom�trage : r�p�tition 5/5
+   R�sultat : {'iou_moy': 0.6326, 'iou_mediane': 0.722, 'iou_iqr': 0.4314, 'iou_globale': 0.8392, 'dice_moy': 0.7284, 'dice_mediane': 0.8386, 'err_surface_abs_ha': 10.4898, 'err_surface_rel_pct': 12.7302, 'biais_ha': 2.6622, 'temps_median_ms': 1534.3272}
+   �crit : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\per_tile\v4_test.csv
+   Masques : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\masks\v4_test
+   Ligne ajout�e � : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\journal.csv
+   -> OK en 922.4 s
+
+== evaluate v0_commun sur bolivie
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/evaluate.py --version v0_commun --module v0 --params {"seuil": -0.11} --split bolivie --auteur run_all --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml --final --save-masks
+   Version v0_commun sur 'bolivie' : 15 tuiles
+     �valuation : 15/15 tuiles
+     chronom�trage : r�p�tition 1/5
+     chronom�trage : r�p�tition 2/5
+     chronom�trage : r�p�tition 3/5
+     chronom�trage : r�p�tition 4/5
+     chronom�trage : r�p�tition 5/5
+   R�sultat : {'iou_moy': 0.57, 'iou_mediane': 0.6449, 'iou_iqr': 0.2566, 'iou_globale': 0.7588, 'dice_moy': 0.6714, 'dice_mediane': 0.7841, 'err_surface_abs_ha': 33.976, 'err_surface_rel_pct': 29.9162, 'biais_ha': 33.976, 'temps_median_ms': 3.5133}
+   �crit : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\per_tile\v0_commun_bolivie.csv
+   Masques : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\masks\v0_commun_bolivie
+   Ligne ajout�e � : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\journal.csv
+   -> OK en 7.9 s
+
+== evaluate v0_tuile sur bolivie
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/evaluate.py --version v0_tuile --module v0 --params {} --split bolivie --auteur run_all --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml --final --save-masks
+   Version v0_tuile sur 'bolivie' : 15 tuiles
+     �valuation : 15/15 tuiles
+     chronom�trage : r�p�tition 1/5
+     chronom�trage : r�p�tition 2/5
+     chronom�trage : r�p�tition 3/5
+     chronom�trage : r�p�tition 4/5
+     chronom�trage : r�p�tition 5/5
+   R�sultat : {'iou_moy': 0.39, 'iou_mediane': 0.3787, 'iou_iqr': 0.5588, 'iou_globale': 0.4227, 'dice_moy': 0.4829, 'dice_mediane': 0.5494, 'err_surface_abs_ha': 231.0202, 'err_surface_rel_pct': 143.6058, 'biais_ha': 231.0202, 'temps_median_ms': 10.4131}
+   �crit : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\per_tile\v0_tuile_bolivie.csv
+   Masques : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\masks\v0_tuile_bolivie
+   Ligne ajout�e � : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\journal.csv
+   -> OK en 8.9 s
+
+== evaluate v1 sur bolivie
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/evaluate.py --version v1 --module v1 --params {"seuil": 0.12} --split bolivie --auteur run_all --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml --final --save-masks
+   Version v1 sur 'bolivie' : 15 tuiles
+     �valuation : 15/15 tuiles
+     chronom�trage : r�p�tition 1/5
+     chronom�trage : r�p�tition 2/5
+     chronom�trage : r�p�tition 3/5
+     chronom�trage : r�p�tition 4/5
+     chronom�trage : r�p�tition 5/5
+   R�sultat : {'iou_moy': 0.4666, 'iou_mediane': 0.4584, 'iou_iqr': 0.4867, 'iou_globale': 0.6796, 'dice_moy': 0.5782, 'dice_mediane': 0.6286, 'err_surface_abs_ha': 81.4639, 'err_surface_rel_pct': 67.7564, 'biais_ha': 81.4639, 'temps_median_ms': 2.6736}
+   �crit : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\per_tile\v1_bolivie.csv
+   Masques : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\masks\v1_bolivie
+   Ligne ajout�e � : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\journal.csv
+   -> OK en 6.7 s
+
+== evaluate v2 sur bolivie
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/evaluate.py --version v2 --module v2 --params {"seuil": -0.11} --split bolivie --auteur run_all --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml --final --save-masks
+   Version v2 sur 'bolivie' : 15 tuiles
+     �valuation : 15/15 tuiles
+     chronom�trage : r�p�tition 1/5
+     chronom�trage : r�p�tition 2/5
+     chronom�trage : r�p�tition 3/5
+     chronom�trage : r�p�tition 4/5
+     chronom�trage : r�p�tition 5/5
+   R�sultat : {'iou_moy': 0.5724, 'iou_mediane': 0.6487, 'iou_iqr': 0.2592, 'iou_globale': 0.762, 'dice_moy': 0.673, 'dice_mediane': 0.7869, 'err_surface_abs_ha': 35.5756, 'err_surface_rel_pct': 28.9779, 'biais_ha': 35.5756, 'temps_median_ms': 17.9625}
+   �crit : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\per_tile\v2_bolivie.csv
+   Masques : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\masks\v2_bolivie
+   Ligne ajout�e � : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\journal.csv
+   -> OK en 8.8 s
+
+== evaluate v3_tuile sur bolivie
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/evaluate.py --version v3_tuile --module v3 --params {"mode": "tuile", "indice": "ndwi", "seuil": -0.11} --split bolivie --auteur run_all --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml --final --save-masks
+   Version v3_tuile sur 'bolivie' : 15 tuiles
+     �valuation : 15/15 tuiles
+     chronom�trage : r�p�tition 1/5
+     chronom�trage : r�p�tition 2/5
+     chronom�trage : r�p�tition 3/5
+     chronom�trage : r�p�tition 4/5
+     chronom�trage : r�p�tition 5/5
+   R�sultat : {'iou_moy': 0.5721, 'iou_mediane': 0.6449, 'iou_iqr': 0.2566, 'iou_globale': 0.7636, 'dice_moy': 0.6725, 'dice_mediane': 0.7841, 'err_surface_abs_ha': 29.319, 'err_surface_rel_pct': 29.9162, 'biais_ha': 29.319, 'temps_median_ms': 11.6674}
+   �crit : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\per_tile\v3_tuile_bolivie.csv
+   Masques : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\masks\v3_tuile_bolivie
+   Ligne ajout�e � : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\journal.csv
+   -> OK en 9.1 s
+
+== evaluate v3_local sur bolivie
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/evaluate.py --version v3_local --module v3 --params {"mode": "local", "indice": "ndwi", "seuil": -0.11} --split bolivie --auteur run_all --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml --final --save-masks
+   Version v3_local sur 'bolivie' : 15 tuiles
+     �valuation : 15/15 tuiles
+     chronom�trage : r�p�tition 1/5
+     chronom�trage : r�p�tition 2/5
+     chronom�trage : r�p�tition 3/5
+     chronom�trage : r�p�tition 4/5
+     chronom�trage : r�p�tition 5/5
+   R�sultat : {'iou_moy': 0.5297, 'iou_mediane': 0.6171, 'iou_iqr': 0.3564, 'iou_globale': 0.6846, 'dice_moy': 0.6391, 'dice_mediane': 0.7632, 'err_surface_abs_ha': 71.955, 'err_surface_rel_pct': 49.347, 'biais_ha': 71.955, 'temps_median_ms': 14.1409}
+   �crit : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\per_tile\v3_local_bolivie.csv
+   Masques : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\masks\v3_local_bolivie
+   Ligne ajout�e � : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\journal.csv
+   -> OK en 9.8 s
+
+== evaluate v5 sur bolivie
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/evaluate.py --version v5 --module v5 --params {"seuil": 0.12} --split bolivie --auteur run_all --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml --final --save-masks
+   Version v5 sur 'bolivie' : 15 tuiles
+     �valuation : 15/15 tuiles
+     chronom�trage : r�p�tition 1/5
+     chronom�trage : r�p�tition 2/5
+     chronom�trage : r�p�tition 3/5
+     chronom�trage : r�p�tition 4/5
+     chronom�trage : r�p�tition 5/5
+   R�sultat : {'iou_moy': 0.4704, 'iou_mediane': 0.4629, 'iou_iqr': 0.49, 'iou_globale': 0.6841, 'dice_moy': 0.5809, 'dice_mediane': 0.6329, 'err_surface_abs_ha': 43.6312, 'err_surface_rel_pct': 65.649, 'biais_ha': 43.6312, 'temps_median_ms': 29.4201}
+   �crit : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\per_tile\v5_bolivie.csv
+   Masques : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\masks\v5_bolivie
+   Ligne ajout�e � : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\journal.csv
+   -> OK en 11.2 s
+
+== evaluate v4 sur bolivie
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/evaluate.py --version v4 --module v4 --params {} --split bolivie --auteur run_all --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml --final --save-masks
+   Version v4 sur 'bolivie' : 15 tuiles
+     �valuation : 15/15 tuiles
+     chronom�trage : r�p�tition 1/5
+     chronom�trage : r�p�tition 2/5
+     chronom�trage : r�p�tition 3/5
+     chronom�trage : r�p�tition 4/5
+     chronom�trage : r�p�tition 5/5
+   R�sultat : {'iou_moy': 0.6084, 'iou_mediane': 0.6929, 'iou_iqr': 0.2547, 'iou_globale': 0.8084, 'dice_moy': 0.6951, 'dice_mediane': 0.8186, 'err_surface_abs_ha': 17.1487, 'err_surface_rel_pct': 16.5616, 'biais_ha': 10.5224, 'temps_median_ms': 1882.0274}
+   �crit : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\per_tile\v4_bolivie.csv
+   Masques : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\masks\v4_bolivie
+   Ligne ajout�e � : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\journal.csv
+   -> OK en 187.9 s
+
+== compare sur test (un seul appel, Holm)
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/compare.py --split test --baseline v0_commun --candidates v1 v2 v3_tuile v3_local v5 v4 --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml
+   v1                   -0.0166 [-0.0388 ; +0.0004]    0.1866    0.5598  rejeter
+   v2                   +0.0000 [-0.0005 ; +0.0015]    0.9869    0.9869  rejeter
+   v3_tuile             +0.0000 [+0.0000 ; +0.0000]    0.2343    0.5598  rejeter
+   v3_local             -0.0379 [-0.0739 ; -0.0140]    0.0000    0.0000  rejeter
+   v5                   -0.0175 [-0.0500 ; +0.0000]    0.1337    0.5349  rejeter
+   v4                   +0.0603 [+0.0238 ; +0.0857]    0.0000    0.0000  GARDER
+   
+   2) GARDE-FOU : erreur de surface absolue (ha), TOUTES les tuiles (r�duction > 0 = mieux)
+   version          r�d. m�diane  r�d. moyenne    p Holm  verdict
+   v1                    -0.2097      +44.2646    1.0000  sans diff�rence nette
+   v2                    +0.0000       +0.7089    0.5700  sans diff�rence nette
+   v3_tuile              +0.0000       -3.8042    0.2813  sans diff�rence nette
+   v3_local             -14.7763      -30.3942    0.0001  d�grad�e
+   v5                    -0.0137      +44.0191    1.0000  sans diff�rence nette
+   v4                    +1.8605      +60.2395    0.0010  am�lior�e
+   Traceback (most recent call last):
+     File "C:\Users\DELL\Cartographier-les-zones-inond-s-\src\compare.py", line 158, in <module>
+       sys.exit(main())
+                ^^^^^^
+     File "C:\Users\DELL\Cartographier-les-zones-inond-s-\src\compare.py", line 98, in main
+       print(f"\n\u26a0 {n_ec} tuile(s) �cart�e(s) de la comparaison d'IoU : regarder le garde-fou ci-dessus.")
+     File "C:\Users\DELL\AppData\Local\Programs\Python\Python312\Lib\encodings\cp1252.py", line 19, in encode
+       return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   UnicodeEncodeError: 'charmap' codec can't encode character '\u26a0' in position 2: character maps to <undefined>
+   -> ECHEC (code 1) en 1.3 s
+
+== figures (test)
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/figures.py --split test --baseline v0_commun --versions v0_commun v0_tuile v1 v2 v3_tuile v3_local v5 v4 --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml
+   Figures �crites dans C:\Users\DELL\Cartographier-les-zones-inond-s-\results\figures (8 versions, 84 tuiles avec IoU d�fini)
+   -> OK en 6.1 s
+
+== performance/temps (test)
+   $ C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe src/fig_perf_temps.py --split test --config C:\Users\DELL\Cartographier-les-zones-inond-s-\config.yaml --versions v0_commun v0_tuile v1 v2 v3_tuile v3_local v5 v4
+   �crit : C:\Users\DELL\Cartographier-les-zones-inond-s-\results\figures\fig6_performance_temps_test.png
+   -> OK en 2.4 s
+
+Résumé : results\resume.md   Journal de bord : results\run_all.log
+
+TERMINÉ AVEC ÉCHECS : ['compare/test']
