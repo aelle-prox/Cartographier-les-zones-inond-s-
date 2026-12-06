@@ -25,6 +25,7 @@ SPLITS PROTÉGÉS (test, Bolivie)
 Évalués UNE SEULE FOIS, après le gel : il faut --final, le tag Git de gel doit exister
 (config : freeze_tag, par défaut gel-v1), et la paire (version, split) ne doit pas déjà
 figurer dans le journal. Même --dry-run est refusé : regarder les scores, c'est déjà s'en servir.
+Un lot non protégé (--tiles-file, --dev) est refusé s'il contient UNE seule tuile d'un split protégé.
 
 COLONNES DU JOURNAL (celles du document du prof)
 ------------------------------------------------
@@ -426,6 +427,23 @@ def check_split_allowed(split: str, version: str, *, protected, final: bool,
             f"Toute reprise exige l'accord de tout le groupe, à consigner dans PROTOCOLE.md.")
 
 
+def check_no_protected_tiles(tile_ids, cfg: dict, protected, split: str) -> None:
+    """Un lot qui n'est PAS un split protégé ne doit contenir aucune tuile de ceux-ci.
+    Ferme le contournement par --tiles-file (ou un dev_sample qui piocherait dans le test)."""
+    if split in protected:
+        return
+    mine = {norm_id(t) for t in tile_ids}
+    for name in protected:
+        path = split_file(cfg, name)
+        if not path.exists():
+            continue
+        overlap = mine & {norm_id(t) for t in read_split(path)}
+        if overlap:
+            raise EvaluationError(
+                f"{len(overlap)} tuile(s) du split protégé '{name}' dans ce lot (ex. {sorted(overlap)[:3]}) : "
+                f"refusé avant le gel. Utiliser --split {name} --final au moment prévu.")
+
+
 # ---------------------------------------------------------------------------
 # Programme principal
 # ---------------------------------------------------------------------------
@@ -492,6 +510,7 @@ def _run(a, loader) -> int:
         tile_ids = discover_tiles(data_root)
     else:
         tile_ids = read_split(split_file(cfg, a.split))
+    check_no_protected_tiles(tile_ids, cfg, protected, a.split)
     areas = load_pixel_areas(cfg_path(cfg, "areas", "data/aires_pixel.csv"))
     sans_aire = [t for t in tile_ids if norm_id(t) not in areas]
     if sans_aire:
@@ -577,8 +596,9 @@ def run_self_test() -> None:
             bands[6, 1:1 + fa] = 0.9                       # fausses alertes (FP)
         return bands, truth
 
-    data = {"a": make(True), "c": make(True, flip=1), "fa": make(False, fa=3), "vide": make(False)}
-    areas_vals = {"a": 0.0077, "c": 0.0077, "fa": 0.0090, "vide": 0.0090}
+    data = {"a": make(True), "c": make(True, flip=1), "fa": make(False, fa=3), "vide": make(False),
+            "t": make(True)}
+    areas_vals = {"a": 0.0077, "c": 0.0077, "fa": 0.0090, "vide": 0.0090, "t": 0.0080}
     loader = lambda tid: data[tid]  # noqa: E731
 
     # --- helpers de configuration ---
@@ -595,7 +615,7 @@ def run_self_test() -> None:
         # --- projet fictif avec la MÊME structure de config.yaml que le groupe ---
         (tmp / "splits").mkdir()
         (tmp / "splits" / "reglage.txt").write_text("# commentaire\na\nc\nfa\nvide\n", encoding="utf-8")
-        (tmp / "splits" / "test.txt").write_text("a\n", encoding="utf-8")
+        (tmp / "splits" / "test.txt").write_text("t\n", encoding="utf-8")
         (tmp / "aires.csv").write_text(
             "tuile;latitude;aire_ha\n" + "".join(f"{k};12,5;{str(v).replace('.', ',')}\n"
                                                   for k, v in areas_vals.items()), encoding="utf-8")
@@ -760,6 +780,20 @@ def run_self_test() -> None:
             assert "une seule fois" in str(exc)
         check_split_allowed("test", "v1", protected=("test",), final=True, journal_path=journal,
                             freeze_tag="gel-test", tag_exists=lambda t: True)   # autre version : permis
+
+        # --- un lot non protégé ne peut pas contenir de tuile du test (contournement par --tiles-file) ---
+        cfg_loaded = load_config(cfg_file)
+        check_no_protected_tiles(["a", "c"], cfg_loaded, ("test",), "reglage")           # lot propre : permis
+        check_no_protected_tiles(["t"], cfg_loaded, ("test",), "test")                   # split protégé lui-même : géré ailleurs
+        try:
+            check_no_protected_tiles(["a", "t"], cfg_loaded, ("test",), "custom")
+            raise AssertionError("une tuile du test dans un lot libre aurait dû être refusée")
+        except EvaluationError as exc:
+            assert "'test'" in str(exc) and "['t']" in str(exc)
+        (tmp / "lot.txt").write_text("a\nt\n", encoding="utf-8")
+        (code, out) = silent(main, ["--config", str(cfg_file), "--version", "v0", "--split", "custom",
+                                    "--tiles-file", str(tmp / "lot.txt"), "--no-timing", "--dry-run"], loader=loader)
+        assert code == 2 and "protégé" in out
 
         # --- erreurs claires : tuile sans aire, module introuvable, masque de mauvaise taille ---
         (tmp / "splits" / "inconnue.txt").write_text("a\nzzz\n", encoding="utf-8")

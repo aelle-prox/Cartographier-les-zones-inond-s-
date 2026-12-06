@@ -1,9 +1,9 @@
-﻿Split 'reglage' ÔÇö baseline v0_commun ÔÇö seuil de gain 0.02 ÔÇö alpha 0.05 ÔÇö 10000 tirages
+Split 'reglage' — baseline v0_commun — seuil de gain 0.02 — alpha 0.05 — 10000 tirages
 Famille de Holm : v1, v2, v3_tuile, v3_local, v5, v4 (6 comparaisons)
-Tuiles compar├®es : 80 ; ├®cart├®es (IoU ind├®fini dans au moins une s├®rie) : 9
+Tuiles comparées : 80 ; écartées (IoU indéfini dans au moins une série) : 9
 
-1) CRIT├êRE DE CONSERVATION (IoU, gain = m├®diane des diff├®rences par tuile)
-version          gain m├®dian             IC 95 %         p    p Holm  d├®cision
+1) CRITÈRE DE CONSERVATION (IoU, gain = médiane des différences par tuile)
+version          gain médian             IC 95 %         p    p Holm  décision
 v1                   -0.0402 [-0.0538 ; -0.0080]    0.1379    0.3256  rejeter
 v2                   -0.0000 [-0.0009 ; +0.0002]    0.1073    0.3256  rejeter
 v3_tuile             +0.0000 [+0.0000 ; +0.0000]    0.3281    0.3281  rejeter
@@ -11,15 +11,15 @@ v3_local             -0.0288 [-0.0437 ; -0.0034]    0.0004    0.0021  rejeter
 v5                   -0.0363 [-0.0551 ; -0.0095]    0.0814    0.3256  rejeter
 v4                   +0.0367 [+0.0168 ; +0.0732]    0.0000    0.0000  GARDER
 
-2) GARDE-FOU : erreur de surface absolue (ha), TOUTES les tuiles (r├®duction > 0 = mieux)
-version          r├®d. m├®diane  r├®d. moyenne    p Holm  verdict
-v1                    -1.6834      +36.2077    1.0000  sans diff├®rence nette
-v2                    +0.0000       +0.2993    1.0000  sans diff├®rence nette
-v3_tuile              +0.0000       -0.1461    1.0000  sans diff├®rence nette
-v3_local             -13.1925      -47.9108    0.0000  d├®grad├®e
-v5                    -0.9759      +38.6219    1.0000  sans diff├®rence nette
-v4                    +1.5106      +50.8387    0.0183  am├®lior├®e
+2) GARDE-FOU : erreur de surface absolue (ha), TOUTES les tuiles (réduction > 0 = mieux)
+version          réd. médiane  réd. moyenne    p Holm  verdict
+v1                    -1.6834      +36.2077    1.0000  sans différence nette
+v2                    +0.0000       +0.2993    1.0000  sans différence nette
+v3_tuile              +0.0000       -0.1461    1.0000  sans différence nette
+v3_local             -13.1925      -47.9108    0.0000  dégradée
+v5                    -0.9759      +38.6219    1.0000  sans différence nette
+v4                    +1.5106      +50.8387    0.0183  améliorée
 
-ÔÜá 9 tuile(s) ├®cart├®e(s) de la comparaison d'IoU : regarder le garde-fou ci-dessus.
+⚠ 9 tuile(s) écartée(s) de la comparaison d'IoU : regarder le garde-fou ci-dessus.
 
-Rappel : une d├®cision officielle exige TOUTES les candidates de la phase dans cet appel.
+Rappel : une décision officielle exige TOUTES les candidates de la phase dans cet appel.

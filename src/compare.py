@@ -55,8 +55,23 @@ def main(argv=None) -> int:
     p.add_argument("--min-gain", type=float, help="remplace evaluation.gain_iou_min")
     p.add_argument("--n-boot", type=int, help="remplace evaluation.bootstrap_n")
     p.add_argument("--alpha", type=float, help="remplace evaluation.alpha")
+    p.add_argument("--out", help="écrit aussi le tableau dans ce fichier, en UTF-8 (évite les accents corrompus de `>` sous Windows)")
     p.add_argument("--config")
     a = p.parse_args(argv)
+    if a.out:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = _compare(a)
+        texte = buf.getvalue()
+        print(texte, end="")
+        if code == 0:
+            Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+            Path(a.out).write_text(texte, encoding="utf-8")
+        return code
+    return _compare(a)
+
+
+def _compare(a) -> int:
     try:
         cfg_file = Path(a.config) if a.config else ROOT / "config.yaml"
         cfg = evaluate.load_config(cfg_file)
@@ -135,6 +150,17 @@ def run_self_test() -> None:
                 line.setdefault(ln.split()[0], ln)
         assert "GARDER" in line["v1"] and "rejeter" in line["v2"]
         assert "améliorée" in out                                    # v1 réduit l'erreur de surface
+        # --out : fichier UTF-8 lisible (accents intacts) ; rien d'écrit si la comparaison échoue
+        sortie = tmp / "sortie" / "comparaison.txt"
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = main(["--config", str(tmp / "config.yaml"), "--split", "reglage",
+                         "--baseline", "v0", "--candidates", "v1", "v2", "--out", str(sortie)])
+        ecrit = sortie.read_text(encoding="utf-8")
+        assert code == 0 and "CRITÈRE DE CONSERVATION" in ecrit and "Famille de Holm" in ecrit
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = main(["--config", str(tmp / "config.yaml"), "--split", "reglage", "--baseline", "v0",
+                         "--candidates", "v9", "--out", str(tmp / "ne_doit_pas_exister.txt")])
+        assert code == 2 and not (tmp / "ne_doit_pas_exister.txt").exists()
         # fichier manquant -> erreur claire, pas de trace
         with contextlib.redirect_stdout(io.StringIO()) as err:
             code = main(["--config", str(tmp / "config.yaml"), "--split", "reglage",
