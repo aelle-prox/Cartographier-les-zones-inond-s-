@@ -39,6 +39,9 @@ versions:                   # nom -> couleur unique pour toutes les figures
   v1: {name: mndwi,     color: "#1f77b4"}
   v2: {name: morpho,    color: "#2ca02c"}
   v3: {name: adaptatif, color: "#ff7f0e"}
+  v3_tuile: {name: adaptatif_tuile, color: "#ff7f0e"}
+  v3_local: {name: adaptatif_local, color: "#e377c2"}
+  v5: {name: cumul, color: "#9467bd"}
   v4: {name: foret,     color: "#d62728"}
 
 forest:                     # a figer par E au jour 3
