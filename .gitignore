@@ -1,4 +1,4 @@
-data/raw/
+data/raw
 models/*.pkl
 models/*.joblib
 __pycache__/
@@ -6,3 +6,5 @@ __pycache__/
 .venv/
 data/dev_sample/S2Hand/
 data/dev_sample/LabelHand/
+
+results/run_all/

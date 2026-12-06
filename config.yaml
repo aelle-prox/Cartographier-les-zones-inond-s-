@@ -30,10 +30,12 @@ evaluation:
   alpha: 0.05
   gain_iou_min: 0.02        # proposition, a confirmer par le groupe (PROTOCOLE.md)
   timing_repeats: 5         # mediane de plusieurs repetitions, chargement exclu
-  reference_machine: "DESKTOP-AE7F9NB"  # machine de reference pour les mesures de temps (PROTOCOLE.md)
+  reference_machine: "colab"  # machine de reference pour les mesures de temps (PROTOCOLE.md)
 
 versions:                   # nom -> couleur unique pour toutes les figures
   v0: {name: ndwi_otsu, color: "#7f7f7f"}
+  v0_tuile: {name: otsu_par_tuile, color: "#7f7f7f"}      # référence descriptive
+  v0_commun: {name: seuil_commun, color: "#17becf"}      # baseline officielle
   v1: {name: mndwi,     color: "#1f77b4"}
   v2: {name: morpho,    color: "#2ca02c"}
   v3: {name: adaptatif, color: "#ff7f0e"}

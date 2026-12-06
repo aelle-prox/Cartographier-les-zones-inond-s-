@@ -13,7 +13,7 @@ vidé à chaque lancement : on rejoue sans toucher aux résultats officiels du g
 
 Étapes : 1. test de démarrage  2. evaluate.py par version sur le réglage  3. compare.py (un seul appel,
 correction de Holm)  4. avec --final : test et Bolivie, puis compare.py sur le test  5. figures
-(src/figures.py, ignorée tant qu'il est vide)  6. résumé results/run_all/resume.md.
+(src/figures.py et src/fig_perf_temps.py)  6. résumé results/run_all/resume.md.
 """
 from __future__ import annotations
 
@@ -56,6 +56,12 @@ RUNS = [
     ("v3", "v3", "{}"),
     ("v4", "v4", "{}"),
 ]
+def module_pret(module: str) -> bool:
+    """Vrai si src/methods/<module>_*.py existe et n'est pas vide."""
+    fichiers = sorted((ROOT / "src" / "methods").glob(f"{module}_*.py"))
+    return bool(fichiers) and fichiers[0].stat().st_size > 0
+
+
 SPLITS_FINAUX = ["test", "bolivie"]
 
 
@@ -135,6 +141,10 @@ def main() -> int:
         shutil.rmtree(dossier)       # rejeu « de zéro » : seul results/run_all/ est effacé, jamais results/
     log = Journal(dossier / "run_all.log")
     runs = [r for r in RUNS if not a.versions or r[0] in a.versions]
+    absents = [r[0] for r in runs if not module_pret(r[1])]
+    if absents:
+        log(f"ATTENTION : versions ignorées (module vide ou absent sur cette branche) : {absents}")
+    runs = [r for r in runs if module_pret(r[1])]
     if not runs:
         log(f"ERREUR : aucune version parmi {[r[0] for r in RUNS]}")
         return 2
@@ -190,10 +200,17 @@ def main() -> int:
 
     fig = ROOT / "src" / "figures.py"
     if fig.exists() and fig.stat().st_size > 0:
-        if not lancer(log, "figures", [PY, "src/figures.py"], a.dry_run):
-            echecs.append("figures")
+        for sp in ["reglage"] + (["test"] if a.final else []):
+            cmd = [PY, "src/figures.py", "--split", sp, "--baseline", BASELINE,
+                   "--versions", *[r[0] for r in runs], "--config", str(config)]
+            if not lancer(log, f"figures ({sp})", cmd, a.dry_run):
+                echecs.append(f"figures/{sp}")
+            cmd2 = [PY, "src/fig_perf_temps.py", "--split", sp, "--config", str(config),
+                    "--versions", *[r[0] for r in runs]]
+            if not lancer(log, f"performance/temps ({sp})", cmd2, a.dry_run):
+                echecs.append(f"perf_temps/{sp}")
     else:
-        log("\n== figures : src/figures.py est vide, étape ignorée (à brancher par B).")
+        log("\n== figures : src/figures.py absent ou vide, étape ignorée.")
 
     if not a.dry_run:
         resume(dossier / "journal.csv", dossier / "resume.md", machine)

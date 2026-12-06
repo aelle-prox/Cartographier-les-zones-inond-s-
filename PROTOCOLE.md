@@ -94,7 +94,7 @@ Calculées sur les pixels valides uniquement, avec TP, FP, FN, TN :
 - **Bootstrap** : rééchantillonnage des **tuiles** (jamais des pixels), avec remise, 10 000 tirages (`evaluation.bootstrap_n`), intervalle à 95 %, graine lue dans `config.yaml` (`seed`).
 - **Gain** d'une version = **médiane des différences par tuile** (IoU de la version moins IoU de la baseline), sur les tuiles où l'IoU est défini des deux côtés. Ce n'est pas la différence des médianes.
 - **Wilcoxon** apparié, bilatéral, version améliorée contre baseline, mêmes tuiles. Avec peu de tuiles les résultats sont à interpréter avec prudence (le test ne peut pas conclure avec très peu de tuiles).
-- **Holm** : une seule famille par phase, soit toutes les versions candidates contre la baseline, comparées **ensemble en un seul appel** : `python src/compare.py --split reglage --baseline v0 --candidates v1 v2 v3 v4`. Les lancements partiels du jour 3 (chacun de son côté) sont **exploratoires** ; la décision officielle se prend au jour 4 avec toutes les candidates dans le même appel, puis une seconde fois (famille distincte) sur le test au jour 5.
+- **Holm** : une seule famille par phase, soit toutes les versions candidates contre la baseline, comparées **ensemble en un seul appel** : `python src/compare.py --split reglage --baseline v0_commun --candidates v1 v2 v3 v4`. Les lancements partiels du jour 3 (chacun de son côté) sont **exploratoires** ; la décision officielle se prend au jour 4 avec toutes les candidates dans le même appel, puis une seconde fois (famille distincte) sur le test au jour 5.
 - **Mêmes tuiles pour tout le monde** : baseline et candidates doivent avoir exactement les mêmes tuiles (sinon erreur : exécution partielle) ; une tuile est écartée de la comparaison d'IoU si son IoU est indéfini dans au moins une série, et le nombre de tuiles écartées est affiché.
 - **Critère de conservation** *(proposé)* : une modification est gardée si le **gain d'IoU médian ≥ 0,02** (`evaluation.gain_iou_min`) et si la p-valeur de Wilcoxon corrigée par Holm est **< 0,05**. Ce seuil est fixé avant de voir les résultats.
 - **Garde-fou sur l'erreur de surface** : `compare_surface_errors` compare l'erreur absolue (ha) sur **toutes** les tuiles, y compris sans eau, car une fausse alerte sur une tuile sans eau est invisible dans la comparaison d'IoU. Son verdict (améliorée / dégradée / sans différence nette) est affiché à côté du critère ; il ne décide pas de la conservation. **[À CONFIRMER : le groupe veut-il en faire un veto ?]**
@@ -103,7 +103,7 @@ Calculées sur les pixels valides uniquement, avec TP, FP, FN, TN :
 - Mesuré : calcul des indices ou caractéristiques, segmentation, post-traitement, c'est-à-dire la fonction `segment(tile)` de la méthode. **Exclu : lecture disque** (les tuiles sont chargées avant chaque appel chronométré).
 - Procédure (`evaluate.py`) : une passe **à vide** (c'est la passe d'évaluation), puis N répétitions chronométrées (N = 5 *(proposé)*, `evaluation.timing_repeats` dans `config.yaml`). Le temps d'une tuile est la **médiane** de ses N répétitions ; `temps_median_ms` du journal est la **médiane de ces temps sur toutes les tuiles du split**, en ms par tuile. Les temps par tuile sont dans la colonne `time_ms` de `results/per_tile/`.
 - Mêmes réglages de threads pour toutes les versions : `n_threads` dans `config.yaml` (1 par défaut), appliqué avant le chargement de numpy.
-- Toutes les versions mesurées **en une seule session** (jour 5) sur la **machine de référence**, désignée dans `config.yaml` (`evaluation.reference_machine`) : `DESKTOP-AE7F9NB` . Caractéristiques relevées par `00_check_env.py` : OS Windows 11, CPU Intel64 Family 6 Model 78 Stepping 3 (4 cœurs logiques), RAM 8,4 Go, threads : 1 (`n_threads`), Python 3.12.4. `evaluate.py` avertit quand la machine courante n'est pas la machine de référence.
+- Toutes les versions mesurées **en une seule session** (jour 5) sur la **machine de référence**, désignée dans `config.yaml` (`evaluation.reference_machine`) : **Colab** (Linux, `n_threads: 1`). Colab n'attribue pas toujours le même processeur : le modèle de CPU est noté dans la colonne `machine` du journal, et les temps de deux sessions ne se comparent pas, d'où la remesure de toutes les versions dans la même session. `evaluate.py` avertit quand la machine courante n'est pas la machine de référence.
 
 
 ## 10. Décisions validées avec B (remplacent les mentions « à confirmer » des sections 4 et 5)
@@ -123,7 +123,7 @@ Calculées sur les pixels valides uniquement, avec TP, FP, FN, TN :
 4. Qualité des annotations : LabelHand est annoté à la main ; son taux d'erreur n'est pas quantifié ici.
 5. Petit échantillon : le test compte 90 tuiles (ou 105 avec la Bolivie, à confirmer). Les intervalles de confiance restent prudents.
 6. Nombre d'essais : chaque essai sur le réglage augmente le risque de gain dû au hasard. Les versions candidates sont comparées dans un même appel, avec correction de Holm.
-7. Temps de calcul : mesuré sur une seule machine de référence (à désigner). Les temps d'autres machines ne se comparent pas.
+7. Temps de calcul : mesuré sur une seule machine de référence (Colab, voir section 9). Les temps d'autres machines ne se comparent pas.
 
 
 ## Baseline (décision du groupe)
@@ -131,3 +131,15 @@ Calculées sur les pixels valides uniquement, avec TP, FP, FN, TN :
 La baseline officielle est V0 à seuil NDWI commun : la valeur est dans `results/seuil_commun_v0.json`, fixée sur les tuiles de réglage. Le V0 Otsu par tuile n'est qu'une référence descriptive. Les comparaisons se font contre la baseline commune, avec la règle du §9 (gain médian d'IoU ≥ 0,02 et p de Wilcoxon corrigée Holm < 0,05).
 
 Limite : le seuil est réglé et évalué sur les mêmes tuiles de réglage. Le test final, évalué une seule fois après le gel, donne la mesure sans biais.
+
+## Noms de versions et lignes du journal (ajouté au jour 5)
+
+| Nom actuel | Méthode | Anciens noms |
+| --- | --- | --- |
+| `v0_commun` | NDWI, seuil commun −0,11 (baseline officielle) | `V0` (variante seuil commun, J2), `v0_seuil_commun` |
+| `v0_tuile` | NDWI, Otsu par tuile (référence descriptive) | `V0` (variante Otsu, J2), `v0`, `v0_otsu_tuile` |
+
+- Le journal est append-only. Ses quatre premières lignes (version `V0`, auteur C) datent d'avant `evaluate.py` : leurs colonnes d'erreur de surface sont des **moyennes**, alors que les lignes produites par `evaluate.py` contiennent des **médianes**. Seules ces dernières servent aux comparaisons.
+- La ligne `v0` du journal correspond à `v0_tuile` ; elle est conservée sous son nom d'origine.
+- La ligne `v0_commun` du journal (commit `bb364a7-dirty`) a été produite avec du code non commité : elle sera remplacée par une ligne propre lors de la session de mesure du jour 5.
+- Les CSV par tuile de l'ancien format sont dans `results/archive_j2/`.

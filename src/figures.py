@@ -1,7 +1,7 @@
 """Figures du projet G2 (à la place de B) : lit results/per_tile/<version>_<split>.csv.
 
 Usage :
-  python src/figures.py --split reglage --baseline v0_seuil_commun
+  python src/figures.py --split reglage --baseline v0_commun
   python src/figures.py --split test --baseline v0_commun --out report/figures_finales
 Options : --versions a b c (sinon toutes les versions trouvées pour ce split), --config config.yaml, --out dossier.
 Sorties (PNG, 200 dpi) : fig1_iou_boxplot, fig2_gain_pairé, fig3_surface, fig4_temps, fig5_courbe_seuil (si le fichier existe),
@@ -134,12 +134,12 @@ def main(argv=None) -> int:
     fig.tight_layout(); fig.savefig(out / f"fig3_surface_{a.split}.png", dpi=200); plt.close(fig)
 
     # 4. Temps par tuile
-    if all("temps_ms" in next(iter(data[v].values())) for v in versions):
+    if all("time_ms" in next(iter(data[v].values())) for v in versions):
         fig, ax = plt.subplots(figsize=(1.4 * len(versions) + 3, 4))
-        t = [col(data[v], communes, "temps_ms") for v in versions]
+        t = [col(data[v], communes, "time_ms") for v in versions]
         ax.bar(range(len(versions)), [np.nanmedian(x) for x in t], color=[cols[v] for v in versions])
         ax.set_xticks(range(len(versions))); ax.set_xticklabels(versions, rotation=20, ha="right")
-        ax.set_ylabel("temps médian (ms/tuile)"); ax.set_title("Temps de calcul (machine d'exécution)")
+        ax.set_yscale("log"); ax.set_ylabel("temps médian (ms/tuile, échelle log)"); ax.set_title("Temps de calcul (machine d'exécution)")
         fig.tight_layout(); fig.savefig(out / f"fig4_temps_{a.split}.png", dpi=200); plt.close(fig)
 
     # 5. Courbe IoU moyen vs seuil (réglage du seuil commun)
