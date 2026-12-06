@@ -2,7 +2,7 @@
 
 
 
-Statut : sections 1 à 5 rédigées par A. Les points marqués « à confirmer » ne sont pas définitifs.
+Statut : données, partitions, métriques, méthodes et comparaison commune du lot de réglage documentées. Le gel final et l’évaluation test/Bolivie restent à réaliser ; voir les tâches de `CONTRIBUTIONS.md`.
 
 
 
@@ -94,16 +94,16 @@ Calculées sur les pixels valides uniquement, avec TP, FP, FN, TN :
 - **Bootstrap** : rééchantillonnage des **tuiles** (jamais des pixels), avec remise, 10 000 tirages (`evaluation.bootstrap_n`), intervalle à 95 %, graine lue dans `config.yaml` (`seed`).
 - **Gain** d'une version = **médiane des différences par tuile** (IoU de la version moins IoU de la baseline), sur les tuiles où l'IoU est défini des deux côtés. Ce n'est pas la différence des médianes.
 - **Wilcoxon** apparié, bilatéral, version améliorée contre baseline, mêmes tuiles. Avec peu de tuiles les résultats sont à interpréter avec prudence (le test ne peut pas conclure avec très peu de tuiles).
-- **Holm** : une seule famille par phase, soit toutes les versions candidates contre la baseline, comparées **ensemble en un seul appel** : `python src/compare.py --split reglage --baseline v0_commun --candidates v1 v2 v3 v4`. Les lancements partiels du jour 3 (chacun de son côté) sont **exploratoires** ; la décision officielle se prend au jour 4 avec toutes les candidates dans le même appel, puis une seconde fois (famille distincte) sur le test au jour 5.
+- **Holm** : une seule famille par phase, soit toutes les versions candidates contre la baseline, comparées **ensemble en un seul appel**. Pour le réglage, la comparaison commune du 06/12/2026 comprend v1, v2, v3_tuile, v3_local, v5 et v4. Les lancements séparés antérieurs sont exploratoires. La famille du test sera distincte et réalisée une seule fois après le gel.
 - **Mêmes tuiles pour tout le monde** : baseline et candidates doivent avoir exactement les mêmes tuiles (sinon erreur : exécution partielle) ; une tuile est écartée de la comparaison d'IoU si son IoU est indéfini dans au moins une série, et le nombre de tuiles écartées est affiché.
-- **Critère de conservation** *(proposé)* : une modification est gardée si le **gain d'IoU médian ≥ 0,02** (`evaluation.gain_iou_min`) et si la p-valeur de Wilcoxon corrigée par Holm est **< 0,05**. Ce seuil est fixé avant de voir les résultats.
-- **Garde-fou sur l'erreur de surface** : `compare_surface_errors` compare l'erreur absolue (ha) sur **toutes** les tuiles, y compris sans eau, car une fausse alerte sur une tuile sans eau est invisible dans la comparaison d'IoU. Son verdict (améliorée / dégradée / sans différence nette) est affiché à côté du critère ; il ne décide pas de la conservation. **[À CONFIRMER : le groupe veut-il en faire un veto ?]**
+- **Critère de conservation** : une modification est gardée si le **gain d'IoU médian ≥ 0,02** (`evaluation.gain_iou_min`) et si la p-valeur de Wilcoxon corrigée par Holm est **< 0,05**. Ce critère est fixé avant la comparaison commune.
+- **Garde-fou sur l'erreur de surface** : `compare_surface_errors` compare l'erreur absolue (ha) sur **toutes** les tuiles, y compris sans eau. Son verdict (améliorée / dégradée / sans différence nette) est rapporté à côté du critère, mais ne constitue pas un veto de conservation.
 ## 9. Chronométrage
  
 - Mesuré : calcul des indices ou caractéristiques, segmentation, post-traitement, c'est-à-dire la fonction `segment(tile)` de la méthode. **Exclu : lecture disque** (les tuiles sont chargées avant chaque appel chronométré).
 - Procédure (`evaluate.py`) : une passe **à vide** (c'est la passe d'évaluation), puis N répétitions chronométrées (N = 5 *(proposé)*, `evaluation.timing_repeats` dans `config.yaml`). Le temps d'une tuile est la **médiane** de ses N répétitions ; `temps_median_ms` du journal est la **médiane de ces temps sur toutes les tuiles du split**, en ms par tuile. Les temps par tuile sont dans la colonne `time_ms` de `results/per_tile/`.
 - Mêmes réglages de threads pour toutes les versions : `n_threads` dans `config.yaml` (1 par défaut), appliqué avant le chargement de numpy.
-- Toutes les versions mesurées **en une seule session** (jour 5) sur la **machine de référence**, désignée dans `config.yaml` (`evaluation.reference_machine`) : **Colab** (Linux, `n_threads: 1`). Colab n'attribue pas toujours le même processeur : le modèle de CPU est noté dans la colonne `machine` du journal, et les temps de deux sessions ne se comparent pas, d'où la remesure de toutes les versions dans la même session. `evaluate.py` avertit quand la machine courante n'est pas la machine de référence.
+- Toutes les versions doivent être chronométrées **dans une même session** sur la machine de référence indiquée dans `config.yaml` (`evaluation.reference_machine`), avec `n_threads: 1`. La machine retenue est **Tchactchouang** (Windows 11, Python 3.12.9), car DESKTOP-AE7F9NB est injoignable et les ressources processeur de Colab varient entre sessions. Le nom du processeur et l’environnement sont inscrits dans le journal. La session commune de chronométrage reste à effectuer.
 
 
 ## 10. Décisions validées avec B (remplacent les mentions « à confirmer » des sections 4 et 5)
@@ -112,23 +112,23 @@ Calculées sur les pixels valides uniquement, avec TP, FP, FN, TN :
 - Comparaison des versions : en plus de l'IoU, on compare l'erreur de surface par tuile, pour que les fausses alertes sur tuiles sans eau soient visibles. B corrige align_by_tile en conséquence. Toutes les versions candidates sont comparées sur le même ensemble de tuiles.
 - Correction de Holm : toutes les versions candidates passent dans un seul appel de compare_versions.
 - Critère de conservation : gain = médiane, sur les tuiles, des différences d'IoU (version candidate moins baseline). Une version est conservée si ce gain est d'au moins 0,02 et si la p-valeur du test de Wilcoxon apparié, corrigée par Holm, est inférieure à 0,05. Ces seuils sont un choix du groupe, pas une valeur issue de la littérature.
-- Surface en hectares : l'aire d'un pixel est calculée par tuile sur l'ellipsoïde WGS84 par scripts/02_aires_pixel.py et lue dans data/aires_pixel.csv (colonnes tuile, partition, lat_centre, aire_pixel_ha ; nom et colonnes à confirmer avec B). La constante 0,01 ha n'est plus utilisée : elle surestimerait d'environ 31 % les surfaces des tuiles à 40 degrés de latitude. Les valeurs de la section 5 sont remplacées par celles de ce fichier.
+- Surface en hectares : l'aire d'un pixel est calculée par tuile sur l'ellipsoïde WGS84 par `scripts/02_aires_pixel.py` et lue dans `data/aires_pixel.csv` (colonnes `tuile`, `partition`, `lat_centre`, `aire_pixel_ha`). La constante 0,01 ha n'est plus utilisée : elle surestimerait d'environ 31 % les surfaces des tuiles à 40 degrés de latitude.
 - Résumé des erreurs de surface : moyenne et médiane (médiane ajoutée par B).
 
-## 10. Limites et menaces à la validité
+## 11. Limites et menaces à la validité
 
 1. Événements partagés : train, valid et test contiennent les mêmes 10 pays. Un réglage sur valid reste plus favorable qu'un réglage sur un événement jamais vu. La Bolivie (15 tuiles, un seul événement) sert de test de généralisation, mais ses statistiques sont fragiles.
 2. Nuages : les images n'ont pas de masque de nuages (README officiel). Nuages et ombres sont des causes d'échec probables, à documenter dans la typologie des échecs.
 3. Classe « eau » : valeur 1 de LabelHand. À confirmer si elle inclut l'eau permanente. En attendant, on parle de « surface en eau », pas de « surface inondée ».
 4. Qualité des annotations : LabelHand est annoté à la main ; son taux d'erreur n'est pas quantifié ici.
-5. Petit échantillon : le test compte 90 tuiles (ou 105 avec la Bolivie, à confirmer). Les intervalles de confiance restent prudents.
+5. Petit échantillon : le test principal compte 90 tuiles. La Bolivie compte 15 tuiles et constitue un jeu de généralisation séparé ; les deux résultats ne sont pas fusionnés.
 6. Nombre d'essais : chaque essai sur le réglage augmente le risque de gain dû au hasard. Les versions candidates sont comparées dans un même appel, avec correction de Holm.
-7. Temps de calcul : mesuré sur une seule machine de référence (Colab, voir section 9). Les temps d'autres machines ne se comparent pas.
+7. Temps de calcul : à mesurer dans une seule session sur Tchactchouang (voir section 9). Les temps d'autres machines ne se comparent pas.
 
 
 ## Baseline (décision du groupe)
 
-La baseline officielle est V0 à seuil NDWI commun : la valeur est dans `results/seuil_commun_v0.json`, fixée sur les tuiles de réglage. Le V0 Otsu par tuile n'est qu'une référence descriptive. Les comparaisons se font contre la baseline commune, avec la règle du §9 (gain médian d'IoU ≥ 0,02 et p de Wilcoxon corrigée Holm < 0,05).
+La baseline officielle est V0 à seuil NDWI commun : la valeur est dans `results/seuil_commun_v0.json`, fixée sur les tuiles de réglage. Le V0 Otsu par tuile n'est qu'une référence descriptive. Les comparaisons se font contre la baseline commune, avec la règle du §8 (gain médian d'IoU ≥ 0,02 et p de Wilcoxon corrigée Holm < 0,05).
 
 Limite : le seuil est réglé et évalué sur les mêmes tuiles de réglage. Le test final, évalué une seule fois après le gel, donne la mesure sans biais.
 

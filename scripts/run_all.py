@@ -13,13 +13,12 @@ vidé à chaque lancement : on rejoue sans toucher aux résultats officiels du g
 
 Étapes : 1. test de démarrage  2. evaluate.py par version sur le réglage  3. compare.py (un seul appel,
 correction de Holm)  4. avec --final : test et Bolivie, puis compare.py sur le test  5. figures
-(src/figures.py et src/fig_perf_temps.py)  6. résumé results/run_all/resume.md.
+(src/figures.py, ignorée tant qu'il est vide)  6. résumé results/run_all/resume.md.
 """
 from __future__ import annotations
 
 import argparse
 import csv
-import json
 import platform
 import shutil
 import subprocess
@@ -34,34 +33,14 @@ PY = sys.executable
 
 # Versions rejouées : (nom de version, module de méthode dans src/methods, paramètres JSON).
 # À ALIGNER sur la liste figée au gel (PROTOCOLE.md, section 10). v0 est la baseline.
-BASELINE = "v0_commun"      # baseline officielle : seuil NDWI commun (voir PROTOCOLE.md, section 10)
-SEUIL_JSON = "results/seuil_commun_v0.json"
-
-
-def seuil_commun() -> str:
-    """Lit le seuil commun gelé par C (clé 'seuil' ou première valeur numérique)."""
-    p = ROOT / SEUIL_JSON
-    if not p.exists():
-        return '{"seuil": -0.11}'
-    d = json.loads(p.read_text(encoding="utf-8"))
-    v = d.get("seuil", next((x for x in d.values() if isinstance(x, (int, float))), -0.11)) if isinstance(d, dict) else d
-    return json.dumps({"seuil": float(v)})
-
-
+BASELINE = "v0"
 RUNS = [
-    ("v0_commun", "v0", seuil_commun()),
-    ("v0_tuile", "v0", "{}"),      # Otsu par tuile : référence descriptive, pas la baseline
+    ("v0", "v0", "{}"),
     ("v1", "v1", "{}"),
     ("v2", "v2", "{}"),
     ("v3", "v3", "{}"),
     ("v4", "v4", "{}"),
 ]
-def module_pret(module: str) -> bool:
-    """Vrai si src/methods/<module>_*.py existe et n'est pas vide."""
-    fichiers = sorted((ROOT / "src" / "methods").glob(f"{module}_*.py"))
-    return bool(fichiers) and fichiers[0].stat().st_size > 0
-
-
 SPLITS_FINAUX = ["test", "bolivie"]
 
 
@@ -141,10 +120,6 @@ def main() -> int:
         shutil.rmtree(dossier)       # rejeu « de zéro » : seul results/run_all/ est effacé, jamais results/
     log = Journal(dossier / "run_all.log")
     runs = [r for r in RUNS if not a.versions or r[0] in a.versions]
-    absents = [r[0] for r in runs if not module_pret(r[1])]
-    if absents:
-        log(f"ATTENTION : versions ignorées (module vide ou absent sur cette branche) : {absents}")
-    runs = [r for r in runs if module_pret(r[1])]
     if not runs:
         log(f"ERREUR : aucune version parmi {[r[0] for r in RUNS]}")
         return 2
@@ -171,7 +146,7 @@ def main() -> int:
                 echecs.append(f"{version}/{split}")
 
     def comparer(split: str):
-        cands = [r[0] for r in runs if r[0] not in (BASELINE, "v0_tuile")]
+        cands = [r[0] for r in runs if r[0] != BASELINE]
         if BASELINE not in [r[0] for r in runs] or not cands:
             log(f"\n(comparaison sur {split} ignorée : il faut la baseline {BASELINE} et au moins une candidate)")
             return
@@ -183,14 +158,6 @@ def main() -> int:
         if not lancer(log, f"compare sur {split} (un seul appel, Holm)", cmd, a.dry_run):
             echecs.append(f"compare/{split}")
 
-    # La forêt aléatoire (V4) n'est pas versionnée (models/*.joblib est ignoré par Git) : on la réentraîne
-    # sur train.txt si le fichier manque, avec la graine de config.yaml.
-    modele = ROOT / cfg.get("paths", {}).get("models", "models") / "v4_foret.joblib"
-    if "v4" in [r[0] for r in runs] and not modele.exists():
-        if not lancer(log, "Entraînement de la forêt aléatoire (V4)",
-                      [PY, "-m", "src.methods.v4_foret", "--train"], a.dry_run):
-            echecs.append("entrainement/v4")
-
     evaluer("reglage", final=False)
     comparer("reglage")
     if a.final:
@@ -200,17 +167,10 @@ def main() -> int:
 
     fig = ROOT / "src" / "figures.py"
     if fig.exists() and fig.stat().st_size > 0:
-        for sp in ["reglage"] + (["test"] if a.final else []):
-            cmd = [PY, "src/figures.py", "--split", sp, "--baseline", BASELINE,
-                   "--versions", *[r[0] for r in runs], "--config", str(config)]
-            if not lancer(log, f"figures ({sp})", cmd, a.dry_run):
-                echecs.append(f"figures/{sp}")
-            cmd2 = [PY, "src/fig_perf_temps.py", "--split", sp, "--config", str(config),
-                    "--versions", *[r[0] for r in runs]]
-            if not lancer(log, f"performance/temps ({sp})", cmd2, a.dry_run):
-                echecs.append(f"perf_temps/{sp}")
+        if not lancer(log, "figures", [PY, "src/figures.py"], a.dry_run):
+            echecs.append("figures")
     else:
-        log("\n== figures : src/figures.py absent ou vide, étape ignorée.")
+        log("\n== figures : src/figures.py est vide, étape ignorée (à brancher par B).")
 
     if not a.dry_run:
         resume(dossier / "journal.csv", dossier / "resume.md", machine)
